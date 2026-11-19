@@ -19,6 +19,7 @@ blend,0.2
 start_alt,0.55
 size_alt,0.4
 window_alt,0.5
+overlap_alt,0.3
 blend_alt,0.2
 nebconfigend
 
@@ -45,16 +46,22 @@ nebconfigend
 ; Record   the shutter filters instead of interrupting (latching)
 ; Source   your input starves it: its level takes the power away (latching)
 ; File     range: rhythm <-> tone
+; alt Overlap  HASH: the avalanche crackle and sizzle near each firing (more when barely starved)
 ; Pulse out: TR, a gate whenever two oscillators fire together (the engine's peaks)
-; alt (hold Source): Start = OSC3's rate, Size = OSC3's cross-mod, Window = reverb size, Blend = reverb amount,
-;   Speed = input gain (Nebulae's own)
+; alt (hold Source): Start = OSC3's rate, Size = OSC3's cross-mod, Overlap = hash, Window = reverb size,
+;   Blend = reverb amount, Speed = input gain (Nebulae's own)
 
 gkRng init 0
 
 ; the four oscillators, sample by sample. In: rates (Hz at full power), cross-mods, supply, jitter, kick.
 ; Out: the audio (the capacitors' ramps plus their discharge spikes), the shutter's state, the coincidence count
-opcode Aval, aak, kkkkkkkkkkk
-kf1, kf2, kf3, kf4, km1, km2, km3, ksup, kjit, kkick, kseed xin
+; Hash (2026-11-19, the owner: the inspiration has "more crackle and sizzle"): within HW of its threshold an
+; oscillator breaks down at random, a crackle that bleeds a little charge (so a barely-starved one lingers there,
+; crackling and firing erratically; fully starved it never gets near, so it stays silent). Each firing is a needle
+; (a sample or two) on a softer body, with a short hiss after. Freeze keeps the sound but the crackle no longer
+; moves the charge, so the cycle still repeats.
+opcode Aval, aak, kkkkkkkkkkkk
+kf1, kf2, kf3, kf4, km1, km2, km3, ksup, kjit, kkick, kseed, khash xin
 setksmps 1
 kv1 init 0.1
 kv2 init 0.3
@@ -65,8 +72,13 @@ kp2 init 0
 kp3 init 0
 kp4 init 0
 kc init 0
+kq1 init 0
+kq2 init 0
+kq3 init 0
+ks init 0
 ilo = 0.1
 ith = 0.75
+ihw = 0.05
 ; charge rates: tau so that a full-power cycle from ilo to ith takes 1/f
 kln = log((1 - ilo) / (1 - ith))
 ka1 = 1 - exp(-kf1 * kln / sr)
@@ -82,10 +94,31 @@ kp1 = kp1 * 0.9
 kp2 = kp2 * 0.9
 kp3 = kp3 * 0.9
 kp4 = kp4 * 0.9
+kq1 = kq1 * 0.3
+kq2 = kq2 * 0.3
+kq3 = kq3 * 0.3
+ks = ks * 0.9965
+; hash: breakdown near the threshold, (closeness)^2 each, crackles at up to ~2 kHz in all
+kw1 limit (kv1 - ith + ihw) / ihw, 0, 1
+kw2 limit (kv2 - ith + ihw) / ihw, 0, 1
+kw3 limit (kv3 - ith + ihw) / ihw, 0, 1
+kw = kw1 * kw1 + kw2 * kw2 * 0.8 + kw3 * kw3 * 0.7
+kz random 0, 1
+kcr = 0
+if khash > 0 && kw > 0 && kz < kw * khash * 0.04 then
+    kru = kz / (kw * khash * 0.04)               ; 0 .. 1, uniform
+    kcr = (kru < 0.5 ? 1 : -1) * (0.3 + 0.7 * frac(kru * 2))
+    if kjit > 0 then                            ; (Freeze: no charge bled, the cycle stays)
+        kv1 = kv1 - 0.03 * kw1 * kru
+        kv2 = kv2 - 0.03 * kw2 * kru
+        kv3 = kv3 - 0.03 * kw3 * kru
+    endif
+endif
 kfire = 0
 if kv1 >= ith || kkick == 1 then
     kv1 = ilo
     kp1 = 1
+    kq1 = 1
     kfire += 1
     kv2 = kv2 + km2 * 0.4                       ; OSC1 kicks 2 ...
     kv3 = kv3 + km3 * 0.15                      ; ... and a little of 3
@@ -93,6 +126,7 @@ endif
 if kv2 >= ith || kkick == 1 then
     kv2 = ilo
     kp2 = 1
+    kq2 = 0.8
     kfire += 1
     kv3 = kv3 + km3 * 0.4                       ; OSC2 kicks 3
     kv1 = kv1 + km1 * 0.25                      ; and back to 1
@@ -100,6 +134,7 @@ endif
 if kv3 >= ith || kkick == 1 then
     kv3 = ilo
     kp3 = 1
+    kq3 = 0.7
     kfire += 1
     kv1 = kv1 + km1 * 0.25                      ; OSC3 kicks 1 too
 endif
@@ -108,8 +143,11 @@ if kv4 >= ith || kkick == 1 then
     kp4 = 1
 endif
 kc = (kfire >= 2 ? 1 : kc * 0.9995)
-; the audio: each ramp (centred) plus its discharge spike
-kout = (kv1 - 0.4) * 0.5 + (kv2 - 0.4) * 0.4 + (kv3 - 0.4) * 0.35 + (kp1 + kp2 * 0.8 + kp3 * 0.7) * 0.6
+ks = (kfire > 0 ? 1 : ks)
+; the audio: each ramp (centred) plus its discharge (a needle on a body), the crackle and the hiss after a firing
+khs random -1, 1
+kout = (kv1 - 0.4) * 0.5 + (kv2 - 0.4) * 0.4 + (kv3 - 0.4) * 0.35 + (kp1 + kp2 * 0.8 + kp3 * 0.7) * 0.4
+kout = kout + (kq1 + kq2 + kq3) * (0.2 + 0.4 * khash) + (kcr * 0.35 + khs * ks * 0.25) * khash
 kshut = (kv4 - ilo) / (ith - ilo)               ; 0 just after it fires .. 1 as it is about to
 xout a(kout), a(kshut), kc
 endop
@@ -141,7 +179,7 @@ ksup portk ksup, 0.01, 1
 ; jitter (the components' noise); Freeze stops it
 kjit = (gkfreeze > 0.5 ? 0 : 0.04)
 kkick trigger gkreset, 0.5, 0
-anm, ash, kc Aval kf1, kf2, kf3, kf4, gkloopstart * 1.5, gkloopsize * 1.5, gkloopsize_alt * 1.5, ksup, kjit, kkick, 1
+anm, ash, kc Aval kf1, kf2, kf3, kf4, gkloopstart * 1.5, gkloopsize * 1.5, gkloopsize_alt * 1.5, ksup, kjit, kkick, 1, gkoverlap_alt
 ; TR: a gate on the Pulse jack whenever the engine peaks (two firing together); held 15 ms
 ktr init 0
 ktr = (kc > 0.99 ? 0.015 : max(0, ktr - ksmps / sr))
@@ -159,7 +197,7 @@ endif
 anm dcblock anm, 0.9995
 ; ZZ: a diode-style fuzz, smoothed
 azz = tanh(anm * 6) - 0.3 * tanh(anm * 2)
-azz butlp azz, 2500
+azz butlp azz, 8000
 kb = gkblend
 amix = anm * (1 - kb) * 0.8 + azz * kb * 0.5
 ; the stereo reverb after (alt Blend = amount, alt Window = size)

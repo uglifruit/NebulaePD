@@ -12,6 +12,7 @@
   pulse     the Pulse jack: TR gates when the engine peaks
   shutter   Overlap: the shutter (OSC4) interrupts the sound
   fuzz      Blend: ZZ is fuzzed and smoothed (less top than NM)
+  hash      alt Overlap: crackle and sizzle near the firings; more top, crackles when barely starved, silent when starved
   source    Source: a loud input starves it
   reverb    alt Blend: a stereo reverb
   sweep     every control at its extremes for 60 s: bounded, no NaN; CPU against the factory granular looper
@@ -199,7 +200,39 @@ def sc_fuzz():
         f, p = psd(x, t0, t1)
         return 10 * np.log10(band(f, p, 5000, 15000) / band(f, p, 50, 15000))
     a, b = top(1.8, 3.9), top(4.5, 6.9)
-    check("Blend: ZZ is smoothed (the share above 5 kHz down > 10 dB)", a - b > 10, "%+.1f -> %+.1f dB" % (a, b))
+    # (since 2026-11-19 ZZ's smoothing is at 8 kHz, not 2.5, to keep the hash's sizzle: so > 4 dB, not 10)
+    check("Blend: ZZ is smoothed (the share above 5 kHz down > 4 dB)", a - b > 4, "%+.1f -> %+.1f dB" % (a, b))
+
+
+def sc_hash():
+    print("hash")
+    auto = "gkdensity = 0.4\ngkloopsize = 0.5\ngkfreeze = 0\n"
+
+    def top(z, t0=1.5, t1=5.9):
+        f, p = psd(z, t0, t1)
+        return 10 * np.log10(band(f, p, 8000, 20000) / band(f, p, 50, 20000))
+    (x, _) = run("hash0", 6, auto, alts=ALTS + " overlap_alt=0")
+    (y, _) = run("hash1", 6, auto, alts=ALTS + " overlap_alt=1")
+    a, b = top(x), top(y)
+    check("alt Overlap (hash): more top, the share above 8 kHz up > 6 dB", b - a > 6, "%+.1f -> %+.1f dB" % (a, b))
+    # barely starved: the oscillators linger near the threshold and crackle (hash 1 vs 0, between the firings)
+    st = auto + "gkspeed = 0.43\n"
+    (u, _) = run("hashst0", 6, st, alts=ALTS + " overlap_alt=0")
+    (v, _) = run("hashst1", 6, st, alts=ALTS + " overlap_alt=1")
+
+    def crackles(z):
+        d = np.abs(np.diff(seg(z, 1.5, 5.9)))
+        return int((d > 0.05).sum())
+    cu, cv = crackles(u), crackles(v)
+    check("barely starved, hash crackles (sharp edges x3 or more)", cv > 3 * max(cu, 1), "%d -> %d" % (cu, cv))
+    # fully starved: still silent with hash at full
+    (w, _) = run("hashsil", 6, auto + "gkspeed = 0\n", alts=ALTS + " overlap_alt=1")
+    (w0, _) = run("hashsil0", 6, auto + "gkspeed = 0\n", alts=ALTS + " overlap_alt=0")
+    q, q0 = db(rms(w, 3, 5.9)), db(rms(w0, 3, 5.9))
+    check("fully starved, hash at full: no louder than without (within 1 dB; the leftover is the ramps settling)",
+          q < q0 + 1, "%.1f vs %.1f dBFS" % (q, q0))
+    (m, _) = run("hashdef", 6, auto, alts=ALTS + " overlap_alt=0.3")
+    print("  (the default, alt Overlap 0.3: the share above 8 kHz %+.1f dB)" % top(m))
 
 
 def sc_source():
@@ -261,7 +294,7 @@ def sc_m609():
 
 def main():
     make_inputs()
-    want = sys.argv[1:] or ["rate", "crossmod", "starve", "steady", "kick", "pulse", "shutter", "fuzz", "source",
+    want = sys.argv[1:] or ["rate", "crossmod", "starve", "steady", "kick", "pulse", "shutter", "fuzz", "hash", "source",
                             "reverb", "sweep"]
     for w in want:
         globals()["sc_" + w]()

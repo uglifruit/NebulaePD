@@ -21,9 +21,10 @@ Stick `021_avalanche.instr`, `022_lattice.instr`.
 | 4 | **Starve (Speed):** full power at noon; either way the supply drops by up to 0.32, under the threshold, so the oscillators slow, stutter and stop. Source: your input's level starves it too | Starve on one side only |
 | 5 | **Jitter:** ±4 % per sample on the charge rates (the components' noise). Freeze stops it, and the pattern settles into a cycle | No jitter (too regular) |
 | 6 | **Shutter (OSC4, Overlap = depth):** shut for the early part of its cycle, open after. With Record it closes a low-pass (200 Hz–8.2 kHz) instead | A VCA on its ramp |
-| 7 | **The sound:** the ramps centred plus their discharge spikes (NM). ZZ = `tanh(6x) − 0.3 tanh(2x)` into a 2.5 kHz low-pass. Blend crossfades | A diode-ladder fuzz |
+| 7 | **The sound:** the ramps centred plus their discharge spikes (NM). ZZ = `tanh(6x) − 0.3 tanh(2x)` into a low-pass (2.5 kHz until 2026-11-19, now 8 kHz to keep the hash). Blend crossfades | A diode-ladder fuzz |
 | 8 | **TR (Pulse):** 15 ms whenever two oscillators fire in the same sample | One gate per OSC1 firing |
 | 9 | **Reverb:** `reverbsc` after, alt Blend = amount (squared), alt Window = size | — |
+| 10 | **Hash (alt Overlap, default 0.3; added 2026-11-19 at the owner's ask):** the owner on hardware: no "extreme high frequency noise" like the Tabor, which has "more crackle and sizzle". Within 0.05 of its threshold an oscillator breaks down at random (closeness², up to ~2 kHz of crackles at full), each crackle bleeding up to 0.03 of charge, so a barely starved one lingers there, crackling and firing erratically; fully starved (supply 0.68 < 0.70) it never gets there and stays silent. Each firing is now a needle (decays ×0.3 a sample) on a softer body (×0.9), with a 6 ms hiss after. Freeze keeps the sound but stops the bleeding, so the cycle still repeats | Steady hiss under everything (the owner: it's crackle and sizzle); a wider tone range (option C, not asked for) |
 
 ## lattice decisions for review
 | # | Decided | Alternatives |
@@ -41,6 +42,10 @@ Stick `021_avalanche.instr`, `022_lattice.instr`.
 | 11 | **Size and Record are unused:** Plexiphon's controls fill the rest | Modulation on Size (Plexiphon has none) |
 
 ## Tests (2026-11-15)
+- avalanche, 2026-11-19 (the hash): 17/17 on 6.18 + 6.09.1. New: alt Overlap 0 → 1 lifts the share above 8 kHz
+  −19.6 → −1.8 dB (−9.2 at the default 0.3); barely starved (Speed 0.43) the sharp edges go 206 → 10409; fully
+  starved it stays silent (−112 dBFS, the same as with no hash). The fuzz check is now > 4 dB less top (it was > 10:
+  ZZ's low-pass moved from 2.5 to 8 kHz). CPU 1.10× the factory looper (was 0.77×).
 - avalanche: 14/14 on 6.18 + 6.09.1. Checked: C3 and 1V/oct in the tone range, 4 Hz in the rhythm range;
   cross-mod changes the rhythm; starve slows and silences; steady repeats; kick; the TR log; the shutter;
   the fuzz; source; reverb; the 60 s sweep. CPU 0.77× the factory looper, reverb included.
@@ -58,4 +63,6 @@ Stick `021_avalanche.instr`, `022_lattice.instr`.
 
 ## Hardware questions
 - avalanche: is 4 Hz the right centre for the rhythm range? Does Starve's range feel right?
+- avalanche (the hash, 2026-11-19): is alt Overlap's range right, from none to all sizzle? Is the default 0.3 enough?
+  CPU on the module (now 1.10× the factory looper offline).
 - lattice: does Plexus morph smoothly enough between reverb and echo? Is super-infinite too loud?
