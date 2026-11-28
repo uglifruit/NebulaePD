@@ -59,7 +59,7 @@ Pd  -  Speed clockwise (right light green)  -  15 files
       Reset   14  N_shift
       Freeze  15  O_partials
 ==============================================================================
-SuperCollider  -  Speed clockwise again (right light BLUE)  -  8 files
+SuperCollider  -  Speed clockwise again (right light BLUE)  -  9 files
   [1-5] Pitch light white
       Record   1  02_sc_drift
       File     2  03_sc_strike
@@ -70,5 +70,6 @@ SuperCollider  -  Speed clockwise again (right light BLUE)  -  8 files
       Record   6  07_sc_mosaic
       File     7  08_sc_space
       Source   8  09_sc_swarm
+      Reset    9  10_sc_snapcheck
 ==============================================================================
 Hold Speed 1.5 s = selector. Pitch turn = group of five. Lit button = loads at once. Pitch/Speed click = leave.
