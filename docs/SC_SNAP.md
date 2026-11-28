@@ -208,6 +208,43 @@ transients 0.45):**
 
 Revert: copy back `firmware/dist/stage_uf2/2_install/sc_runtime.tgz` (sha256 3ae3a8a8…, the runtime without SpecSnap).
 
+## Step 5: the instrument, `sc/10_sc_snap.scd` (2026-11-28)
+**Agreed with the owner** (walk-through, every pick the recommended option): Start = scale list (12), Pitch + V/oct
+= root (click = C), Density = snap strength, Size = glide, Overlap = transients, Blend = dry/wet, Window = bass
+split, Speed = mode rotation, Freeze = spectral hold, Reset = sample the root, Record = raw (harmonic lock off),
+Source = low latency (FFT 2048), File held = bypass. Then "carry on without me".
+
+**Decided while the owner was away:**
+| Decision | Why / alternatives |
+|---|---|
+| The 12 scales: chromatic, major, minor, dorian, major pent, minor pent, whole tone, major / minor chord, sus4, 7th, fifths | as offered in the walk-through |
+| Mode rotation keeps the root and rotates the step pattern (C major -> C dorian ...) | "same notes, another home note" (as the question was worded) changes nothing for a quantiser |
+| Speed: a mode every 0.025 from the nearer click, both ways; each click = mode 1 | the encoder is accelerated (0.001 x steps^3 per poll, `ui.py`), not detented |
+| Start: 12 zones, hysteresis 0.1 zone past the current zone's edges | the first rule stuck at noon (a zone edge); the test caught it |
+| Density linear; Size 0 below 0.03, then 10 ms .. 2 s exponential; Window off below 0.03, then 30 Hz .. 2 kHz exponential | |
+| Reset: V/oct read 12 ms after each pulse (the CV has settled; two poll passes); no pulse for 2 s = live | 08_resonator's 10 ms catch |
+| Bass split: a peak below it isn't moved, and harmonics locked to it stay too | otherwise a bass's harmonics would snap without it |
+| Freeze (engine): the live output spectrum is captured with each bin's phase advance, then rotated every hop; 4-hop crossfade in and out; the input is still analysed, so letting go is seamless | a re-snapped held spectrum: more work, little gain |
+| Source (FFT swap): the new synth starts, fades in after its own latency, the old one fades out then (30 ms); a hold resumes 0.15 s after the swap | a gap of one latency otherwise |
+| File held = bypass via the mix (the dry is delayed the same) | |
+| **alt layer: only alt Window = fine tune +-50 cents** (noon dead zone, pickup: a stored value does nothing until it moves) | kept small; the other alt knobs are free for later |
+| Limiter 0.98, 5 ms (adds 10 ms) like the other SC patches' safety | no limiter (85 ms instead of 95) |
+| Transients load at 0.5 until Overlap is read | |
+
+Engine additions for it (`split`, `tune`, `freeze` inputs): core tests split (100 Hz bass kept, 450 snaps; off: the
+bass snaps too), tune (+38.9 c: 450 stays; -50 c), hold (440 rings on after the input moved to 600 Hz, level kept,
+0.002 dB drift over 20 s, sidebands -49/-60 dB, no click going in, let go = live 587.33, a held chord, silence).
+134 core checks in all (native + NEON/qemu); `sc_snap_tests.py` 42.
+
+`python tools/sc_snap_patch_tests.py`: 45 checks. Logic in sclang (masks, modes, zones, curves, Reset
+sample-and-hold, pickup, every control's synth settings); a performance through the module's scsynth (qemu) built by
+the patch's own `~snapHandle`: 470 Hz C major -> B4, V/oct root 1 -> Bb4, Freeze holds Bb4 while the input becomes
+600 Hz, let go -> Eb5, Source swaps FFT with no gap (lowest 10 ms 0.91 of steady), File -> the plain 600 Hz, all
+within 0.01 cent; and the patch live in the PC's sclang, every control through the firmware's OSC encoder.
+
+Stick (2026-11-28): `10_sc_snap.scd` (SC bank, orange page, Reset) + the new `sc_runtime.tgz` (deb3e4db...);
+the check patch moved to `parked/`. Staged in `firmware/dist/stage_snap/`. **Awaiting hardware.**
+
 ## Plan (from the 2026-11-28 walk-through)
 0. Pipeline + hardware check. **Built and tested offline; awaiting the hardware check.**
 1. STFT engine: identity, latency, NEON = scalar. **Done with step 0.** Still open: spreading a hop's work over

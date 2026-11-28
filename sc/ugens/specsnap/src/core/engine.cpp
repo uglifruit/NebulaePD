@@ -96,7 +96,8 @@ size_t padded(size_t count, size_t elem) {      // bytes, rounded up to the alig
     return (b + kAlign - 1) / kAlign * kAlign;
 }
 
-const int kArrays = kChannels * 5 + 4;      // in, acc, dry, spec, prev per channel + pow, buf, out, work
+const int kArrays = kChannels * 8 + 4;      // in, acc, dry, spec, prev, oprev, frz, rot per channel + pow, buf, out, work
+const int kFreezeHops = 4;                  // spectral hold crossfade, in hops (85 ms at 4096, 43 ms at 2048)
 
 inline float princarg(float x) { return x - kTwoPi * floorf(x / kTwoPi + 0.5f); }
 
@@ -181,8 +182,8 @@ void Engine::init(void* block, const Shared* sh) {
     char* p = reinterpret_cast<char*>(align_up(block));
     char* start = p;
     const size_t arr = padded(n_, sizeof(float));
-    float** arrays[kArrays] = {&in_[0], &acc_[0], &dry_[0], &spec_[0], &prev_[0],
-                               &in_[1], &acc_[1], &dry_[1], &spec_[1], &prev_[1],
+    float** arrays[kArrays] = {&in_[0], &acc_[0], &dry_[0], &spec_[0], &prev_[0], &oprev_[0], &frz_[0], &rot_[0],
+                               &in_[1], &acc_[1], &dry_[1], &spec_[1], &prev_[1], &oprev_[1], &frz_[1], &rot_[1],
                                &pow_, &buf_, &out_, &work_};
     for (int i = 0; i < kArrays; ++i) {
         *arrays[i] = reinterpret_cast<float*>(p);
@@ -203,6 +204,9 @@ void Engine::init(void* block, const Shared* sh) {
     p += hT_ * padded(n_ / 2 + 1, sizeof(float));
     byp_ = reinterpret_cast<float*>(p);
     p += padded(n_ / 2 + 1, sizeof(float));
+    fgain_ = 0.f;
+    held_ = false;
+    capture_ = false;
     memset(start, 0, p - start);
 }
 
@@ -242,10 +246,18 @@ void Engine::hop() {
         memmove(in, in + hop_, sizeof(float) * tail);
     }
     analyse();
+    // spectral hold: capture on the way in (once), ramp the crossfade, let go once fully live again
+    const float target = p_.freeze ? 1.f : 0.f;
+    capture_ = p_.freeze && !held_;
+    if (capture_) held_ = true;
+    if (fgain_ < target) fgain_ = fgain_ + 1.f / kFreezeHops > target ? target : fgain_ + 1.f / kFreezeHops;
+    else if (fgain_ > target) fgain_ = fgain_ - 1.f / kFreezeHops < target ? target : fgain_ - 1.f / kFreezeHops;
+    if (!p_.freeze && fgain_ <= 0.f) held_ = false;
     const float s = scale_;
     for (int c = 0; c < kChannels; ++c) {
         float* acc = acc_[c];
         synthesise(spec_[c], out_);
+        hold(c);
         pffft_transform_ordered(sh_->fft, out_, buf_, work_, PFFFT_BACKWARD);
         // the first hop samples were played: shift them out, then add this frame
         memmove(acc, acc + hop_, sizeof(float) * tail);
@@ -355,7 +367,8 @@ void Engine::analyse() {
     for (int i = 0; i < np; ++i) {
         Peak& q = pk_[i];
         const float f = q.omega * binhz;
-        const float m = 69.f + 12.f * log2f(f / 440.f);
+        const float m = 69.f + 12.f * log2f(f / 440.f) - p_.tune * 0.01f;
+        const bool below = f < p_.split;      // the bass split: left as played (its harmonics lock to it)
 
         const Track* t = 0;
         while (j + 1 < ntr_ && tr_[j + 1].omega <= q.omega) ++j;
@@ -400,6 +413,7 @@ void Engine::analyse() {
                     allowed(mask, t->note - root) && fabsf(m - t->note) <= fabsf(m - note) + kHyst)
                     note = t->note;
             }
+            if (below) note = kNoNote;
             const float target = note == kNoNote ? 0.f : (float)note - m;
             q.d = (t && alpha < 1.f) ? t->d + (target - t->d) * alpha : target;
             q.note = note;
@@ -475,6 +489,45 @@ void Engine::hpss() {
         const float h = buf_[k];
         const float sum = h + pc;
         byp_[k] = sum > 1e-30f ? t * pc / sum : 0.f;
+    }
+}
+
+// spectral hold, per channel, on the live output spectrum `out_`: at the capture the held spectrum is this frame and
+// each bin's rotation per hop is its phase advance from the previous live frame (so every partial keeps ringing at
+// its own, snapped, frequency); then out = (1 - g) live + g held
+void Engine::hold(int c) {
+    const int half = n_ / 2;
+    float* o = out_;
+    float* op = oprev_[c];
+    float* fz = frz_[c];
+    float* rt = rot_[c];
+    if (capture_) {
+        const float adv = kTwoPi * hop_ / n_;
+        rt[0] = (o[0] * op[0] < 0.f) ? -1.f : 1.f;              // DC and Nyquist stay real
+        rt[1] = (o[1] * op[1] < 0.f) ? -1.f : 1.f;
+        for (int k = 1; k < half; ++k) {
+            const float cr = o[2 * k], ci = o[2 * k + 1], pr = op[2 * k], pi = op[2 * k + 1];
+            float zr = cr * pr + ci * pi, zi = ci * pr - cr * pi;  // cur * conj(prev)
+            const float m = sqrtf(zr * zr + zi * zi);
+            if (m > 1e-20f) { zr /= m; zi /= m; }
+            else { zr = cosf(adv * k); zi = sinf(adv * k); }       // nothing there last frame: the bin's own advance
+            rt[2 * k] = zr;
+            rt[2 * k + 1] = zi;
+        }
+        memcpy(fz, o, sizeof(float) * n_);
+    } else if (held_) {
+        fz[0] *= rt[0];
+        fz[1] *= rt[1];
+        for (int k = 1; k < half; ++k) {
+            const float a = fz[2 * k], b = fz[2 * k + 1], r = rt[2 * k], i = rt[2 * k + 1];
+            fz[2 * k] = a * r - b * i;
+            fz[2 * k + 1] = a * i + b * r;
+        }
+    }
+    memcpy(op, o, sizeof(float) * n_);     // the live frame, for the next capture
+    if (held_ && fgain_ > 0.f) {
+        const float g = fgain_, l = 1.f - fgain_;
+        for (int k = 0; k < n_; ++k) o[k] = l * o[k] + g * fz[k];
     }
 }
 

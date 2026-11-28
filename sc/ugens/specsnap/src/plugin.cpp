@@ -2,7 +2,7 @@
 // All DSP is in core/ (SC-free). This file only moves buffers and controls.
 //
 // Inputs (classes/SpecSnap.sc): 0 inL, 1 inR (audio), 2 mask, 3 root, 4 strength, 5 transients, 6 mix (control),
-// 7 fftSize (scalar), 8 glide, 9 harmonic (control). Two audio outputs.
+// 7 fftSize (scalar), 8 glide, 9 harmonic, 10 split (Hz), 11 tune (cents), 12 freeze (control). Two audio outputs.
 //
 // Real-time safety: PluginLoad (server boot, not the audio thread) builds the FFT setups. The constructor runs on
 // the audio thread: it only RTAllocs one block (Engine::bytes). If that fails the unit passes its input through
@@ -19,7 +19,10 @@
 static InterfaceTable* ft;
 
 namespace {
-enum { kInL, kInR, kMask, kRoot, kStrength, kTransients, kMix, kFftSize, kGlide, kHarmonic, kNumInputs };
+enum {
+    kInL, kInR, kMask, kRoot, kStrength, kTransients, kMix, kFftSize, kGlide, kHarmonic, kSplit, kTune, kFreeze,
+    kNumInputs
+};
 }
 
 struct SpecSnap : public Unit {
@@ -51,6 +54,9 @@ static void read_params(SpecSnap* unit, specsnap::Params& p) {
     p.transients = clip01(IN0(kTransients));
     p.glide = IN0(kGlide) > 0.f ? IN0(kGlide) : 0.f;
     p.harmonic = IN0(kHarmonic) > 0.5f;
+    p.split = IN0(kSplit) > 0.f ? IN0(kSplit) : 0.f;
+    p.tune = IN0(kTune);
+    p.freeze = IN0(kFreeze) > 0.5f;
     p.sr = (float)SAMPLERATE;
 }
 

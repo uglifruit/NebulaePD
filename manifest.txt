@@ -70,6 +70,6 @@ SuperCollider  -  Speed clockwise again (right light BLUE)  -  9 files
       Record   6  07_sc_mosaic
       File     7  08_sc_space
       Source   8  09_sc_swarm
-      Reset    9  10_sc_snapcheck
+      Reset    9  10_sc_snap
 ==============================================================================
 Hold Speed 1.5 s = selector. Pitch turn = group of five. Lit button = loads at once. Pitch/Speed click = leave.

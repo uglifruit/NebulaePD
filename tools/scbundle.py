@@ -3,8 +3,8 @@
 
   python tools/scbundle.py      # -> firmware/dist/sc_probe/  (copy its contents to the USB stick root)
   python tools/scbundle.py --specsnap   # the same runtime + our SpecSnap UGen (firmware/dist/specsnap, built by
-                                        # tools/specsnap_build.sh) -> firmware/dist/stage_snapcheck/ with the
-                                        # hardware check patch sc/10_sc_snapcheck.scd
+                                        # tools/specsnap_build.sh) -> firmware/dist/stage_snap/ with the instrument
+                                        # sc/10_sc_snap.scd (utility/: the check patch sc/10_sc_snapcheck.scd)
 
 Inputs (gitignored, under external/), checked against pinned sha256s:
   technobear_fw/neb_update*.zip   Technobear's 2.2.2 firmware: supercollider 3.10.4-2 + sc3-plugins 3.10.0-3 (armv7h)
@@ -128,7 +128,7 @@ class Bundle(object):
 
 
 SPECSNAP = os.path.join(REPO, "firmware", "dist", "specsnap")
-SNAP_STAGE = os.path.join(REPO, "firmware", "dist", "stage_snapcheck")
+SNAP_STAGE = os.path.join(REPO, "firmware", "dist", "stage_snap")
 
 
 def add_specsnap(b):
@@ -189,13 +189,16 @@ def main():
         os.makedirs(SNAP_STAGE)
         with open(os.path.join(SNAP_STAGE, "sc_runtime.tgz"), "wb") as f:
             f.write(data)
-        with open(os.path.join(REPO, "sc", "10_sc_snapcheck.scd"), "rb") as f:
-            text = f.read().replace(b"\r\n", b"\n")
-        with open(os.path.join(SNAP_STAGE, "10_sc_snapcheck.scd"), "wb") as f:
-            f.write(text)
+        # the instrument at the root; the hardware check patch as a utility (stick root only when wanted)
+        for name, dest in (("10_sc_snap.scd", "10_sc_snap.scd"), ("10_sc_snapcheck.scd", "utility/10_sc_snapcheck.scd")):
+            with open(os.path.join(REPO, "sc", name), "rb") as f:
+                text = f.read().replace(b"\r\n", b"\n")
+            os.makedirs(os.path.dirname(os.path.join(SNAP_STAGE, dest)), exist_ok=True)
+            with open(os.path.join(SNAP_STAGE, dest), "wb") as f:
+                f.write(text)
         print("bundle + SpecSnap.so %s: %d files, %.1f MB, sha256 %s" % (
             so_sha[:12], len(b.files), len(data) / 1e6, hashlib.sha256(data).hexdigest()))
-        print("wrote %s: sc_runtime.tgz + 10_sc_snapcheck.scd -> copy both to the stick root"
+        print("wrote %s: sc_runtime.tgz + 10_sc_snap.scd -> copy both to the stick root (utility/: the check patch)"
               % os.path.relpath(SNAP_STAGE, REPO))
         return
     data = b.tgz()

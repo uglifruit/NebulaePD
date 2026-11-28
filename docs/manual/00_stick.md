@@ -89,6 +89,7 @@ higher, **Freeze** = much higher. All four flash once when it picks up.
 | **sc_mosaic** | SuperCollider | Rebuilds the input from pieces of a stick file |
 | **sc_space** | SuperCollider | Diffuse delays into a long reverb |
 | **sc_swarm** | SuperCollider | A drone of drifting oscillators |
+| **sc_snap** | SuperCollider | Pulls any sound onto a scale or chord (needs the new `sc_runtime.tgz`) |
 | **999_fw_backup** | Csound | Utility: firmware backup and inventory (parked in `parked/`, see Utilities) |
 
 ## Also on the stick

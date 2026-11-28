@@ -41,8 +41,13 @@ struct Params {
     float glide;        // seconds: how fast a peak's correction follows a change (0 = at once)
     bool harmonic;      // a partial on a harmonic of a lower peak moves with it (instead of its own snap)
     float transients;   // 0..1: the share of the percussive part (HPSS) that bypasses the shifter
+    float split;        // Hz: partials below are left as played (0 = everything snaps)
+    float tune;         // cents: reference offset (A4 = 440 * 2^(tune/1200))
+    bool freeze;        // spectral hold: the output spectrum is captured and rings on (crossfaded)
     float sr;           // sample rate
-    Params() : mask(4095), root(0), strength(0), glide(0), harmonic(true), transients(0), sr(48000) {}
+    Params()
+        : mask(4095), root(0), strength(0), glide(0), harmonic(true), transients(0), split(0), tune(0),
+          freeze(false), sr(48000) {}
 };
 
 struct Peak {           // this frame's peaks, ascending
@@ -85,6 +90,7 @@ private:
     void hop();
     void analyse();
     void hpss();
+    void hold(int c);
     void synthesise(const float* spec, float* out) const;
 
     const Shared* sh_;
@@ -109,6 +115,16 @@ private:
     float* byp_;
     int hT_, hF_, hK_, hpos_;
     bool hon_;                                  // this frame has a bypass (transients > 0)
+    // spectral hold: the previous live output spectrum, the held spectrum and its per-bin rotation per hop
+    float* oprev_[kChannels];
+    float* frz_[kChannels];
+    float* rot_[kChannels];
+    float fgain_;                               // 0 = live .. 1 = held (ramped over kFreezeHops)
+    bool held_;                                 // a spectrum is captured
+    bool capture_;                              // this hop captures it
+
+public:
+    float hold_gain() const { return fgain_; }  // tests
 };
 
 }  // namespace specsnap

@@ -704,6 +704,117 @@ static void test_hpss(int n) {
     }
 }
 
+// the instrument's extras: bass split, fine tune, spectral hold
+static void test_extras(int n) {
+    char what[110];
+    {
+        const int frames = (int)(SR * 3);
+        Run r(frames);
+        for (int c = 0; c < 2; ++c) {
+            float* x = c ? r.inR : r.inL;
+            sine(x, frames, 100, 0.3f);
+            sine(x, frames, 450, 0.3f);
+        }
+        Params p = snap(2741);
+        p.split = 200;
+        Change c = {0, p};
+        render(n, r, 64, 1, 1, &c, 1);
+        Spectrum s(r.outL, (int)(SR * 0.8));
+        double fb = s.peak(100, 40, 0), fm = s.peak(440, 40, 0);
+        snprintf(what, sizeof what, "split %d: 200 Hz: the 100 Hz bass is left as played (cents)", n);
+        check(fabs(cents(fb, 100)) < 1, what, cents(fb, 100));
+        snprintf(what, sizeof what, "split %d: and 450 Hz above it still snaps to A4 (cents)", n);
+        check(fabs(cents(fm, 440)) < 1, what, cents(fm, 440));
+        Change c0 = {0, snap(2741)};
+        render(n, r, 64, 1, 1, &c0, 1);
+        Spectrum s0(r.outL, (int)(SR * 0.8));
+        fb = s0.peak(98.0, 40, 0);
+        snprintf(what, sizeof what, "split %d: off: the bass snaps too (100 -> G2 98.00, cents)", n);
+        check(fabs(cents(fb, 97.999)) < 2, what, cents(fb, 97.999));
+    }
+    {
+        Params p = snap(4095);
+        p.tune = (float)cents(450, 440);
+        double f = snapped_sine(n, 450, p);
+        snprintf(what, sizeof what, "tune %d: +38.9 cents (A4 = 450): 450 Hz stays (cents)", n);
+        check(fabs(cents(f, 450)) < 1, what, cents(f, 450));
+        p.tune = -50;
+        f = snapped_sine(n, 450, p);
+        const double want = 466.164 * pow(2, -50 / 1200.0);
+        snprintf(what, sizeof what, "tune %d: -50 cents: 450 Hz -> A#4 - 50 c = %.2f Hz (cents)", n, want);
+        check(fabs(cents(f, want)) < 1, what, cents(f, want));
+    }
+    {
+        // hold: 450 Hz (-> 440) frozen at 1 s; the input moves to 600 Hz at 1.5 s; let go at 23 s
+        const int frames = (int)(SR * 26);
+        const int on = (int)SR, sw = (int)(SR * 1.5), off = (int)(SR * 23);
+        Run r(frames);
+        double ph = 0;
+        for (int t = 0; t < frames; ++t) {
+            ph += 2 * M_PI * (t < sw ? 450 : 600) / SR;
+            r.inL[t] = r.inR[t] = 0.4f * (float)sin(ph);
+        }
+        Params p = snap(4095), pf = snap(4095);
+        pf.freeze = true;
+        Change ch[3] = {{0, p}, {on, pf}, {off, p}};
+        render(n, r, 64, 1, 1, ch, 3);
+        const double before = rms(r.outL, (int)(SR * 0.5), on);
+        double f1 = zc_freq(r.outL, (int)(SR * 2), (int)(SR * 4));
+        double l1 = rms(r.outL, (int)(SR * 2), (int)(SR * 4)), l2 = rms(r.outL, (int)(SR * 20), (int)(SR * 22));
+        double f2 = zc_freq(r.outL, (int)(SR * 20), (int)(SR * 22));
+        double f3 = zc_freq(r.outL, off + n + (int)(SR * 0.3), frames);
+        snprintf(what, sizeof what, "hold %d: frozen 440 rings on after the input moved to 600 Hz (cents)", n);
+        check(fabs(cents(f1, 440)) < 1, what, cents(f1, 440));
+        snprintf(what, sizeof what, "hold %d: its level vs before the freeze (dB)", n);
+        check(fabs(20 * log10(l1 / before)) < 1.5, what, 20 * log10(l1 / before));
+        snprintf(what, sizeof what, "hold %d: 20 s later: same pitch (cents), level drift (dB)", n);
+        check(fabs(cents(f2, 440)) < 1 && fabs(20 * log10(l2 / l1)) < 0.5, what, 20 * log10(l2 / l1));
+        Spectrum s(r.outL, (int)(SR * 5));
+        double main, side = -300;
+        s.peak(440, 30, &main);
+        for (int sg = -1; sg <= 1; sg += 2) {
+            double db;
+            s.peak(440 + sg * SR / (n / 4), 3, &db);
+            if (db > side) side = db;
+        }
+        snprintf(what, sizeof what, "hold %d: the held tone is clean (hop-rate sidebands, dB)", n);
+        check(side - main < -40, what, side - main);
+        snprintf(what, sizeof what, "hold %d: let go: live again, 600 -> D5 587.33 (cents)", n);
+        check(fabs(cents(f3, 587.330)) < 1, what, cents(f3, 587.330));
+        // the crossfade in: no sample jump bigger than the tone's own steepest step (x 1.5)
+        double maxstep = 0;
+        for (int t = on - 2400; t < on + n + 9600; ++t) {
+            double d = fabs(r.outL[t] - r.outL[t - 1]);
+            if (d > maxstep) maxstep = d;
+        }
+        const double tone = 0.4 * 2 * M_PI * 600 / SR;
+        snprintf(what, sizeof what, "hold %d: into the hold without a click (largest step / the 600 Hz tone's)", n);
+        check(maxstep < tone * 1.5, what, maxstep / tone);
+    }
+    {
+        // a chord holds as a chord; hold on silence stays silent
+        const int frames = (int)(SR * 4);
+        Run r(frames);
+        for (int c = 0; c < 2; ++c) { float* x = c ? r.inR : r.inL; sine(x, (int)(SR * 1.5), 450, 0.3f); sine(x, (int)(SR * 1.5), 590, 0.3f); }
+        Params p = snap(145), pf = snap(145);
+        pf.freeze = true;
+        Change ch[2] = {{0, p}, {(int)SR, pf}};
+        render(n, r, 64, 1, 1, ch, 2);
+        Spectrum s(r.outL, (int)(SR * 2.4));
+        double d1, d2;
+        double f1 = s.peak(392, 40, &d1), f2 = s.peak(659.255, 40, &d2);
+        snprintf(what, sizeof what, "hold %d: a held chord keeps both notes, input gone (worst cents)", n);
+        double e = fabs(cents(f1, 392)) > fabs(cents(f2, 659.255)) ? fabs(cents(f1, 392)) : fabs(cents(f2, 659.255));
+        check(e < 1 && d1 > -20 && d2 > -20, what, e);
+        Run z(frames);
+        render(n, z, 64, 1, 1, ch, 2);
+        double m = 0;
+        for (int t = 0; t < frames; ++t) m += fabs(z.outL[t]) + fabs(z.outR[t]);
+        snprintf(what, sizeof what, "hold %d: holding silence = silence", n);
+        check(m == 0, what, m);
+    }
+}
+
 // a rough cost per hop (both channels): native = this PC, under qemu meaningless (CPU is measured on the module)
 static void bench(int n) {
     const int frames = (int)(SR * 4);
@@ -748,6 +859,7 @@ int main(int argc, char** argv) {
         test_glide(n);
         test_robust(n);
         test_hpss(n);
+        test_extras(n);
     }
     for (int i = 0; i < ns; ++i) {
         const int n = specsnap::kSizes[i];
