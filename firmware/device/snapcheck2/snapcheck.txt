@@ -1,0 +1,4 @@
+snapcheck t=34s fft=2048 units=7 snap=0.27 minor-pent root 6 trans 0.91 | avgCPU mean 21.5 max 31.9 | peakCPU max 32.0 | alive=yes out -59.0/-59.0 dB | class=yes | fails=none
+snapcheck t=165s fft=4096 units=1 snap=0.61 minor root 8 trans 0.45 | avgCPU mean 7.6 max 7.7 | peakCPU max 7.7 | alive=yes out -17.0/-17.0 dB | class=yes | fails=none
+snapcheck t=175s fft=4096 units=8 snap=0.61 minor root 8 trans 0.45 | avgCPU mean 63.7 max 94.7 | peakCPU max 98.7 | alive=yes out -16.0/-16.0 dB | class=yes | fails=none
+snapcheck t=192s fft=2048 units=8 snap=0.61 minor root 8 trans 0.45 | avgCPU mean 37.5 max 43.6 | peakCPU max 43.6 | alive=yes out -18.0/-18.0 dB | class=yes | fails=none

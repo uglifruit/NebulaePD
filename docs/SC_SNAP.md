@@ -183,6 +183,21 @@ peakCPU max 32 %**: about 3 % average, 4.5 % peak per unit. But the output was a
 silent: the FFTs and HPSS medians cost the same on any input, the peak work grows with dense material (on the PC,
 noise costs ~1.5x silence). Not yet measured: FFT 4096, a real input, how it sounds.
 
+**Hardware run 2 (2026-11-28, `firmware/device/snapcheck2/`, a percussion loop at -17 dB, minor, strength 0.61,
+transients 0.45):**
+
+| FFT | units | avgCPU mean / max | peakCPU | heard |
+|---|---|---|---|---|
+| 4096 | 1 | 7.6 / 7.7 % | 7.7 % | clean |
+| 4096 | 8 | 63.7 / 94.7 % | 98.7 % | **clicky** (overload: the stress test's ceiling) |
+| 2048 | 8 | 37.5 / 43.6 % | 43.6 % | clean |
+
+- **One unit at 4096 = 7.6 %**, peak = average: no per-hop burst problem at jackd 256 x 2, so spreading the hop work
+  (old step 4) is not needed. The cost scales linearly (8 x 7.6 = 61). 2048 is ~4.7 % per unit.
+- Real material costs ~1.5x the near-silent run 1 (4.7 vs 3.1 % per unit at 2048), as the PC predicted.
+- The owner heard no effect on the drum loop ("sounded like passthru"): as designed, unpitched content is left
+  alone (tonality gate) and the percussive share bypasses. Tonal material is needed to hear it.
+
 Revert: copy back `firmware/dist/stage_uf2/2_install/sc_runtime.tgz` (sha256 3ae3a8a8…, the runtime without SpecSnap).
 
 ## Plan (from the 2026-11-28 walk-through)
