@@ -15,4 +15,7 @@ Key rules:
 - Custom firmware ([`docs/FIRMWARE.md`](docs/FIRMWARE.md)): edit `firmware/src` only, never `Code/scripts/`,
   `Code/localfiles/` or the boot-path Python files (the USB revert depends on them). Build with `tools/fwbuild.py`;
   run `firmware/tests/` first. Never hand the owner a build made from a provisional base.
+- SuperCollider UGen (SpecSnap, [`docs/SC_SNAP.md`](docs/SC_SNAP.md)): source in `sc/ugens/specsnap`; build and
+  test with `tools/specsnap_build.sh` (WSL) and `python tools/sc_snap_tests.py`; ship it inside `sc_runtime.tgz`
+  (`python tools/scbundle.py --specsnap`). scsynth constructors run on the audio thread, and 3.10's RTAlloc throws.
 - Offer design choices as options with a recommendation. Commit after changes. Push only when asked.

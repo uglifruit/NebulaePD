@@ -58,6 +58,7 @@ For a **new instrument**, see §8. **The current status and the build queue (202
 | `sc/08_sc_space.scd` | SC space (auto-designed 2026-11-14: docs/SC_SPACE.md): Greyhole diffuse delays into JPverb (alt Start = balance); Freeze = a `PV_MagFreeze` spectral hold (JPverb caps t60 at 60 s), File held = momentary, Record = duck, Source = shimmer, Reset = clear. Tested (`tools/sc_space_tests.py` NRT, `sc_osc_tests.py`: 17 controls), **awaiting hardware** (CPU about sc_mosaic's) |
 | `sc/09_sc_swarm.scd` | SC drone of 32 drifting VarSaw oscillators (owner picks: C2, Source gathers onto a chord; rest: docs/SC_SWARM.md): Size spread, Density voices, Window wander, Speed breathing, Reset shake, Freeze hold (`Gate.kr`), Record hush. Tested (`tools/sc_swarm_tests.py` NRT, `sc_osc_tests.py`), **awaiting hardware** (CPU about sc_space's) |
 | `sc/07_sc_mosaic.scd` | SC concatenative resynthesis (auto-designed 2026-11-14: docs/SC_MOSAIC.md): `Concat` rebuilds the input from a 10 s store fed by a stick file (File) or the input's past (Source), with the input's envelope; Size grain, Density strictness, Overlap features, Speed corpus speed, Freeze store. Tested (NRT, live files, live controls), **awaiting hardware** |
+| `sc/ugens/specsnap` (SpecSnap) | Our first custom SC UGen (started 2026-11-28, docs/SC_SNAP.md): a polyphonic spectral pitch quantiser in C++ (PFFFT, NEON, armhf), delivered inside `sc_runtime.tgz`. **Step 0 done offline:** STFT identity engine + adapter, tested natively, under qemu-arm, and through the module's own scsynth under qemu (`tools/sc_snap_tests.py`, 31 checks). Found: SC 3.10's RTAlloc throws when the pool is full. Check patch `sc/10_sc_snapcheck.scd` (CPU report to the stick) staged in `firmware/dist/stage_snapcheck/`, **awaiting hardware**. Pitch mapping (step 2) next |
 | `patches/02_echo.pd` | Stereo tape echo + freeze. Offline-tested, no hardware report |
 | `patches/00_template.pd`, `01_drone.pd` | Template / demo. No hardware report |
 | `instr/` | Csound template + 6 factory demos (V1 ports). `docs/INSTR.md` |
@@ -130,6 +131,11 @@ sc/01_sctest.scd     uf2 hardware-test SC patch (and a minimal Nebulae SC patch 
 sc/02..04_*.scd      SC instruments: drift (pad), strike (plucked string), cloud (granular input); guide sc/README.md
 sc/05..09_*.scd      SC: pattern, follow, mosaic, space, swarm (2026-11-14); tests tools/sc_<name>_tests.py, guides docs/manual/18-19_*
 tools/sc_nrt_tests.py  offline renders + audio checks of the SC instruments in SC 3.10.4
+sc/ugens/specsnap/   SpecSnap C++ UGen (core/ SC-free, plugin.cpp adapter, classes/, vendor/pffft, tests/); docs/SC_SNAP.md
+tools/specsnap_build.sh  WSL: armhf + native builds, core tests (native + qemu), ABI checks -> firmware/dist/specsnap/
+tools/armroot.py     WSL: the module's libraries from the SD image (debugfs) -> ~/armroot, to run its scsynth in qemu
+tools/sc_snap_tests.py   SpecSnap NRT renders through the module's scsynth (qemu) + the check patch live on the PC
+sc/10_sc_snapcheck.scd   SpecSnap hardware check (CPU report to snapcheck.txt on the stick)
 tools/sc_osc_tests.py  live control test of the SC patches: scsender.py -> sclang -> synth values read back
 docs/PEARLS_GUIDE.md   Pearls (Beads) panel + hardware test checklist
 pearls/              Pearls stick files (pearls.instr + csound_plugins/libpearls.so), byte-exact, MIT

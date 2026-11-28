@@ -2,6 +2,9 @@
 """Build the SuperCollider runtime bundle and the probe's stick folder (docs/FIRMWARE.md, Stage 2).
 
   python tools/scbundle.py      # -> firmware/dist/sc_probe/  (copy its contents to the USB stick root)
+  python tools/scbundle.py --specsnap   # the same runtime + our SpecSnap UGen (firmware/dist/specsnap, built by
+                                        # tools/specsnap_build.sh) -> firmware/dist/stage_snapcheck/ with the
+                                        # hardware check patch sc/10_sc_snapcheck.scd
 
 Inputs (gitignored, under external/), checked against pinned sha256s:
   technobear_fw/neb_update*.zip   Technobear's 2.2.2 firmware: supercollider 3.10.4-2 + sc3-plugins 3.10.0-3 (armv7h)
@@ -124,7 +127,26 @@ class Bundle(object):
         return out.getvalue()
 
 
+SPECSNAP = os.path.join(REPO, "firmware", "dist", "specsnap")
+SNAP_STAGE = os.path.join(REPO, "firmware", "dist", "stage_snapcheck")
+
+
+def add_specsnap(b):
+    """Our SpecSnap UGen (tools/specsnap_build.sh): the plugin into plugins/, its class into share/Extensions/."""
+    so = os.path.join(SPECSNAP, "SpecSnap.so")
+    with open(os.path.join(SPECSNAP, "SpecSnap.so.sha256")) as f:
+        want = f.read().split()[0]
+    if sha256(so) != want:
+        sys.exit("firmware/dist/specsnap/SpecSnap.so doesn't match its .sha256: rebuild with tools/specsnap_build.sh")
+    with open(so, "rb") as f:
+        b.add("plugins/SpecSnap.so", 0o755, f.read())
+    with open(os.path.join(REPO, "sc", "ugens", "specsnap", "classes", "SpecSnap.sc"), "rb") as f:
+        b.add("share/Extensions/SpecSnap/SpecSnap.sc", 0o644, f.read().replace(b"\r\n", b"\n"))
+    return want
+
+
 def main():
+    specsnap = "--specsnap" in sys.argv[1:]
     tb = find_tb_zip()
     for name, want in DEBS.items():
         p = os.path.join(REPO, "external", "avahi_deb", name)
@@ -159,6 +181,23 @@ def main():
         assert need in b.files, need
     for need in ("lib/libscsynth.so.1", "lib/libavahi-client.so.3", "lib/libavahi-common.so.3"):
         assert need in b.links, need
+    if specsnap:
+        so_sha = add_specsnap(b)
+        data = b.tgz()
+        if os.path.isdir(SNAP_STAGE):
+            shutil.rmtree(SNAP_STAGE)
+        os.makedirs(SNAP_STAGE)
+        with open(os.path.join(SNAP_STAGE, "sc_runtime.tgz"), "wb") as f:
+            f.write(data)
+        with open(os.path.join(REPO, "sc", "10_sc_snapcheck.scd"), "rb") as f:
+            text = f.read().replace(b"\r\n", b"\n")
+        with open(os.path.join(SNAP_STAGE, "10_sc_snapcheck.scd"), "wb") as f:
+            f.write(text)
+        print("bundle + SpecSnap.so %s: %d files, %.1f MB, sha256 %s" % (
+            so_sha[:12], len(b.files), len(data) / 1e6, hashlib.sha256(data).hexdigest()))
+        print("wrote %s: sc_runtime.tgz + 10_sc_snapcheck.scd -> copy both to the stick root"
+              % os.path.relpath(SNAP_STAGE, REPO))
+        return
     data = b.tgz()
 
     if os.path.isdir(OUT):
