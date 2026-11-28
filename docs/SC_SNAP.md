@@ -192,8 +192,15 @@ transients 0.45):**
 | 4096 | 8 | 63.7 / 94.7 % | 98.7 % | **clicky** (overload: the stress test's ceiling) |
 | 2048 | 8 | 37.5 / 43.6 % | 43.6 % | clean |
 
-- **One unit at 4096 = 7.6 %**, peak = average: no per-hop burst problem at jackd 256 x 2, so spreading the hop work
-  (old step 4) is not needed. The cost scales linearly (8 x 7.6 = 61). 2048 is ~4.7 % per unit.
+- **One unit at 4096 = 7.6 %** average. The cost scales linearly (8 x 7.6 = 61). 2048 is ~4.7 % per unit.
+- **Correction (same day): peakCPU doesn't see the per-hop burst.** It reads the same as the average, yet all of a
+  hop's work lands in one block, every 4th jack period at 4096 (about 0.076 x 21.3 ms = 1.6 ms of work in one
+  5.3 ms period for one unit). So the reported peak is smoothed, not the worst period. What fits the clicks is the
+  burst, not the average: 8 units at 4096 = ~13 ms of work in one period (clicky at a 64 % average), 8 at 2048 = ~5
+  ms (clean at 38 %). The check patch also starts all its units in the same block, so their hops line up.
+- Run 2b (owner): the sweep "could hear steps clearly" (snapping works on the module); "when swapping back to 4096
+  crackle was pronounced". Density at the time unknown (asked): at CW that is the 8-unit burst above; at CCW (one
+  unit) the hop work must be spread over its blocks.
 - Real material costs ~1.5x the near-silent run 1 (4.7 vs 3.1 % per unit at 2048), as the PC predicted.
 - The owner heard no effect on the drum loop ("sounded like passthru"): as designed, unpitched content is left
   alone (tonality gate) and the percussive share bypasses. Tonal material is needed to hear it.
