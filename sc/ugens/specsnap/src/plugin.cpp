@@ -2,7 +2,7 @@
 // All DSP is in core/ (SC-free). This file only moves buffers and controls.
 //
 // Inputs (classes/SpecSnap.sc): 0 inL, 1 inR (audio), 2 mask, 3 root, 4 strength, 5 transients, 6 mix (control),
-// 7 fftSize (scalar). Two audio outputs.
+// 7 fftSize (scalar), 8 glide, 9 harmonic (control). Two audio outputs.
 //
 // Real-time safety: PluginLoad (server boot, not the audio thread) builds the FFT setups. The constructor runs on
 // the audio thread: it only RTAllocs one block (Engine::bytes). If that fails the unit passes its input through
@@ -10,6 +10,8 @@
 // SC 3.10's RTAlloc THROWS std::runtime_error when the pool is full (later versions return null): an exception
 // through a frame without unwind info is std::terminate, the whole server gone (found by the lowmem render). So
 // this file alone is built with exceptions and catches it; the core stays exception-free.
+#include <math.h>
+
 #include "SC_PlugIn.h"
 
 #include "engine.h"
@@ -17,7 +19,7 @@
 static InterfaceTable* ft;
 
 namespace {
-enum { kInL, kInR, kMask, kRoot, kStrength, kTransients, kMix, kFftSize, kNumInputs };
+enum { kInL, kInR, kMask, kRoot, kStrength, kTransients, kMix, kFftSize, kGlide, kHarmonic, kNumInputs };
 }
 
 struct SpecSnap : public Unit {
@@ -41,7 +43,21 @@ static void* try_rtalloc(World* world, size_t bytes) {
     }
 }
 
+static void read_params(SpecSnap* unit, specsnap::Params& p) {
+    const float mask = IN0(kMask), root = IN0(kRoot);
+    p.mask = mask >= 0.f ? ((int)(mask + 0.5f) & 4095) : 0;
+    p.root = (((int)floorf(root + 0.5f)) % 12 + 12) % 12;
+    p.strength = clip01(IN0(kStrength));
+    p.transients = clip01(IN0(kTransients));
+    p.glide = IN0(kGlide) > 0.f ? IN0(kGlide) : 0.f;
+    p.harmonic = IN0(kHarmonic) > 0.5f;
+    p.sr = (float)SAMPLERATE;
+}
+
 static void SpecSnap_next(SpecSnap* unit, int inNumSamples) {
+    specsnap::Params p;
+    read_params(unit, p);
+    unit->eng.set_params(p);
     const float mix1 = clip01(IN0(kMix));
     unit->eng.process(IN(kInL), IN(kInR), OUT(0), OUT(1), inNumSamples, unit->mix, mix1);
     unit->mix = mix1;

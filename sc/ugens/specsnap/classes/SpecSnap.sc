@@ -4,11 +4,21 @@
 // root: 0..11 (0 = C); strength 0..1 (how far each peak moves to its note); transients 0..1 (how much of the
 // percussive part bypasses the shifter); mix 0..1 dry/wet (the dry is delayed to match); fftSize 2048 or 4096
 // (fixed when the synth starts). Latency: SpecSnap.latency(fftSize) samples, wet and dry alike.
-// Step 0/1: the STFT engine runs and mix works; mask/root/strength/transients are not used yet.
+// glide: seconds a peak takes to follow a change of its target (0 = at once); harmonic 1 = partials on a harmonic
+// of a lower peak move with it (keeps notes harmonic), 0 = every peak snaps on its own.
+// transients is not used yet (step 3).
 SpecSnap : MultiOutUGen {
-	*ar { |inL, inR, mask = 4095, root = 0, strength = 1, transients = 0, mix = 1, fftSize = 4096|
-		^this.multiNew('audio', inL, inR, mask, root, strength, transients, mix, fftSize)
+	*ar { |inL, inR, mask = 4095, root = 0, strength = 1, transients = 0, mix = 1, fftSize = 4096, glide = 0,
+		harmonic = 1|
+		^this.multiNew('audio', inL, inR, mask, root, strength, transients, mix, fftSize, glide, harmonic)
 	}
+	// common masks (relative to root)
+	*chromatic { ^4095 }
+	*major { ^2741 }        // 0 2 4 5 7 9 11
+	*minor { ^1453 }        // 0 2 3 5 7 8 10
+	*majorPent { ^661 }     // 0 2 4 7 9
+	*minorPent { ^1193 }    // 0 3 5 7 10
+	*maskOf { |degrees| ^degrees.inject(0, { |m, d| m | (1 << (d.asInteger % 12)) }) }
 	*latency { |fftSize = 4096| ^fftSize }
 	init { |... theInputs|
 		inputs = theInputs;

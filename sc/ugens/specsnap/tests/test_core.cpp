@@ -4,14 +4,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "engine.h"
 #include "pffft.h"
 
+using specsnap::Params;
+
 static int g_fail = 0;
+static bool g_debug = false;
+static const double SR = 48000.0;
 
 static void check(bool ok, const char* what, double value) {
-    printf("%s %-58s %.3g\n", ok ? "ok  " : "FAIL", what, value);
+    printf("%s %-64s %.4g\n", ok ? "ok  " : "FAIL", what, value);
     if (!ok) ++g_fail;
 }
 
@@ -32,22 +37,37 @@ struct Run {
     ~Run() { free(inL); free(inR); free(outL); free(outR); }
 };
 
-// runs the engine over a whole signal in blocks; block <= 0 = random sizes 1..64; mix from m0 to m1 over the run
-static void render(int n, Run& r, int block, float m0, float m1, unsigned seed = 7) {
+struct Change {     // params from sample `at` on
+    int at;
+    Params p;
+};
+
+// runs the engine over a whole signal; block <= 0 = random sizes 1..64; mix from m0 to m1 over the run
+static void render(int n, Run& r, int block, float m0, float m1, const Change* ch = 0, int nch = 0,
+                   unsigned seed = 7, int* notes = 0) {
     const specsnap::Shared* sh = specsnap::shared_for(n);
     void* mem = malloc(specsnap::Engine::bytes(n));
     specsnap::Engine e;
     e.init(mem, sh);
     Rng rng(seed);
-    int i = 0;
+    int i = 0, c = 0, b = 0;
     while (i < r.frames) {
-        int b = block > 0 ? block : 1 + rng.below(64);
-        if (b > r.frames - i) b = r.frames - i;
-        float a0 = m0 + (m1 - m0) * i / r.frames, a1 = m0 + (m1 - m0) * (i + b) / r.frames;
-        e.process(r.inL + i, r.inR + i, r.outL + i, r.outR + i, b, a0, a1);
-        i += b;
+        while (c < nch && ch[c].at <= i) e.set_params(ch[c++].p);
+        int len = block > 0 ? block : 1 + rng.below(64);
+        if (len > r.frames - i) len = r.frames - i;
+        if (c < nch && ch[c].at < i + len) len = ch[c].at - i;
+        float a0 = m0 + (m1 - m0) * i / r.frames, a1 = m0 + (m1 - m0) * (i + len) / r.frames;
+        e.process(r.inL + i, r.inR + i, r.outL + i, r.outR + i, len, a0, a1);
+        if (notes) notes[b++] = e.peaks() > 0 ? e.peak_list()[0].note : -9999;
+        i += len;
     }
     free(mem);
+}
+
+static Params snap(int mask, int root = 0, float strength = 1, bool harmonic = true, float glide = 0) {
+    Params p;
+    p.mask = mask; p.root = root; p.strength = strength; p.harmonic = harmonic; p.glide = glide;
+    return p;
 }
 
 static double max_err_delayed(const float* out, const float* in, int frames, int delay) {
@@ -60,6 +80,64 @@ static double max_err_delayed(const float* out, const float* in, int frames, int
     return m;
 }
 
+// frequency from positive-going zero crossings (linear interpolation) in [a, b)
+static double zc_freq(const float* x, int a, int b) {
+    double first = -1, last = -1;
+    int count = 0;
+    for (int t = a + 1; t < b; ++t)
+        if (x[t - 1] < 0 && x[t] >= 0) {
+            double tc = t - 1 + x[t - 1] / (x[t - 1] - x[t]);
+            if (first < 0) first = tc;
+            last = tc;
+            ++count;
+        }
+    return count > 1 ? (count - 1) * SR / (last - first) : 0;
+}
+
+static double cents(double f, double ref) { return 1200.0 * log2(f / ref); }
+
+static double rms(const float* x, int a, int b) {
+    double s = 0;
+    for (int t = a; t < b; ++t) s += (double)x[t] * x[t];
+    return sqrt(s / (b - a));
+}
+
+// a 65536-point Hann power spectrum of x[start ..], for peak frequencies
+struct Spectrum {
+    enum { N = 65536 };
+    float* pw;
+    explicit Spectrum(const float* x, int start) {
+        PFFFT_Setup* s = pffft_new_setup(N, PFFFT_REAL);
+        float* a = (float*)pffft_aligned_malloc(N * 4);
+        float* b = (float*)pffft_aligned_malloc(N * 4);
+        float* w = (float*)pffft_aligned_malloc(N * 4);
+        for (int k = 0; k < N; ++k) a[k] = x[start + k] * (float)(0.5 - 0.5 * cos(2 * M_PI * k / N));
+        pffft_transform_ordered(s, a, b, w, PFFFT_FORWARD);
+        pw = (float*)malloc((N / 2 + 1) * 4);
+        pw[0] = b[0] * b[0];
+        pw[N / 2] = b[1] * b[1];
+        for (int k = 1; k < N / 2; ++k) pw[k] = b[2 * k] * b[2 * k] + b[2 * k + 1] * b[2 * k + 1];
+        pffft_aligned_free(a); pffft_aligned_free(b); pffft_aligned_free(w);
+        pffft_destroy_setup(s);
+    }
+    ~Spectrum() { free(pw); }
+    // the strongest peak within +-cents of f: its refined frequency, and its level in dB (relative to an
+    // amplitude-1 sine)
+    double peak(double f, double win, double* db) const {
+        int lo = (int)(f * pow(2, -win / 1200) * N / SR), hi = (int)(f * pow(2, win / 1200) * N / SR) + 1;
+        int k = lo;
+        for (int i = lo; i <= hi; ++i) if (pw[i] > pw[k]) k = i;
+        double l0 = log(pw[k - 1] + 1e-30), l1 = log(pw[k] + 1e-30), l2 = log(pw[k + 1] + 1e-30);
+        double d = 0.5 * (l0 - l2) / (l0 - 2 * l1 + l2);
+        if (db) *db = 10 * log10(pw[k] / ((double)N / 4 * N / 4));
+        return (k + d) * SR / N;
+    }
+};
+
+static void sine(float* x, int frames, double f, float amp, double phase = 0) {
+    for (int t = 0; t < frames; ++t) x[t] += amp * (float)sin(2 * M_PI * f * t / SR + phase);
+}
+
 static void test_fft(int n) {
     PFFFT_Setup* s = pffft_new_setup(n, PFFFT_REAL);
     float* a = (float*)pffft_aligned_malloc(n * 4);
@@ -69,7 +147,6 @@ static void test_fft(int n) {
     Rng rng(1);
     for (int k = 0; k < n; ++k) a[k] = rng.next();
     pffft_transform_ordered(s, a, b, w, PFFFT_FORWARD);
-    // an ordered real spectrum: [0] = DC, [1] = Nyquist, then (re, im) pairs; check DC against the plain sum
     double dc = 0;
     for (int k = 0; k < n; ++k) dc += a[k];
     pffft_transform_ordered(s, b, c, w, PFFFT_BACKWARD);
@@ -84,7 +161,8 @@ static void test_fft(int n) {
     pffft_destroy_setup(s);
 }
 
-static void test_engine(int n) {
+// step 0/1: with strength 0 the whole peak/region path must still be an exact identity
+static void test_identity(int n) {
     char what[96];
     const int frames = 48000 * 3;
     Run r(frames);
@@ -93,28 +171,24 @@ static void test_engine(int n) {
         r.inL[t] = 0.5f * rng.next();
         r.inR[t] = 0.4f * (float)sin(2 * M_PI * 440.0 * t / 48000.0) + 0.1f * rng.next();
     }
-
     render(n, r, 64, 1, 1);
     double el = max_err_delayed(r.outL, r.inL, frames, n), er = max_err_delayed(r.outR, r.inR, frames, n);
-    snprintf(what, sizeof what, "engine %d: wet = input delayed %d (L, noise)", n, n);
+    snprintf(what, sizeof what, "identity %d: strength 0 = input delayed %d (L, noise)", n, n);
     check(el < 1e-5, what, el);
-    snprintf(what, sizeof what, "engine %d: wet = input delayed %d (R, sine + noise)", n, n);
+    snprintf(what, sizeof what, "identity %d: strength 0 = input delayed %d (R, sine + noise)", n, n);
     check(er < 1e-5, what, er);
 
-    // block-size independence: random blocks give bit-identical output
     Run q(frames);
     memcpy(q.inL, r.inL, frames * 4); memcpy(q.inR, r.inR, frames * 4);
     render(n, q, 0, 1, 1);
-    snprintf(what, sizeof what, "engine %d: random block sizes = blocks of 64 (bitwise)", n);
+    snprintf(what, sizeof what, "identity %d: random block sizes = blocks of 64 (bitwise)", n);
     check(memcmp(q.outL, r.outL, frames * 4) == 0 && memcmp(q.outR, r.outR, frames * 4) == 0, what, 0);
 
-    // dry is exactly the input delayed n
     render(n, r, 64, 0, 0);
     el = max_err_delayed(r.outL, r.inL, frames, n);
-    snprintf(what, sizeof what, "engine %d: mix 0 = input delayed %d (bitwise)", n, n);
+    snprintf(what, sizeof what, "identity %d: mix 0 = input delayed %d (bitwise)", n, n);
     check(el == 0, what, el);
 
-    // an impulse comes out exactly n samples later
     Run p(n * 4);
     p.inL[100] = 1; p.inR[300] = 1;
     render(n, p, 64, 1, 1);
@@ -123,16 +197,15 @@ static void test_engine(int n) {
         if (fabs(p.outL[t]) > fabs(p.outL[pl])) pl = t;
         if (fabs(p.outR[t]) > fabs(p.outR[pr])) pr = t;
     }
-    snprintf(what, sizeof what, "engine %d: impulse latency L, R (expect %d)", n, n);
+    snprintf(what, sizeof what, "identity %d: impulse latency L, R (expect %d)", n, n);
     check(pl == 100 + n && pr == 300 + n && fabs(p.outL[pl] - 1) < 1e-5, what, pl - 100);
 
-    // a mix ramp 0 -> 1 is the blend of the two (identical paths: still the delayed input)
-    render(n, r, 64, 0, 1);
+    Change mask0 = {0, snap(0)};
+    render(n, r, 64, 1, 1, &mask0, 1);
     el = max_err_delayed(r.outL, r.inL, frames, n);
-    snprintf(what, sizeof what, "engine %d: mix ramp 0..1 stays the delayed input", n);
+    snprintf(what, sizeof what, "identity %d: mask 0 (no notes) at strength 1 = input delayed", n);
     check(el < 1e-5, what, el);
 
-    // in place: outputs written into the input buffers (scsynth may alias wires), L and R swapped too
     {
         Run a(frames);
         memcpy(a.inL, r.inL, frames * 4); memcpy(a.inR, r.inR, frames * 4);
@@ -144,20 +217,394 @@ static void test_engine(int n) {
         free(mem);
         el = max_err_delayed(a.inR, r.inL, frames, n);
         er = max_err_delayed(a.inL, r.inR, frames, n);
-        snprintf(what, sizeof what, "engine %d: aliased in/out buffers (swapped)", n);
+        snprintf(what, sizeof what, "identity %d: aliased in/out buffers (swapped)", n);
         check(el < 1e-5 && er < 1e-5, what, el > er ? el : er);
     }
 }
 
-int main() {
+// one sine through the snapper; returns the output frequency of L (and checks L == R)
+static double snapped_sine(int n, double f, const Params& p, double* level_db = 0, double* ripple_db = 0,
+                           bool* same = 0) {
+    const int frames = (int)(SR * 3);
+    Run r(frames);
+    sine(r.inL, frames, f, 0.5f);
+    sine(r.inR, frames, f, 0.5f);
+    Change c = {0, p};
+    render(n, r, 64, 1, 1, &c, 1);
+    const int a = (int)(SR * 0.6), b = (int)(SR * 2.8);
+    if (level_db) *level_db = 20 * log10(rms(r.outL, a, b) / (0.5 / sqrt(2.0)));
+    if (ripple_db) {
+        double lo = 1e9, hi = 0;
+        for (int t = a; t + 480 <= b; t += 480) {
+            double v = rms(r.outL, t, t + 480);
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+        }
+        *ripple_db = 20 * log10(hi / lo);
+    }
+    if (same) *same = memcmp(r.outL, r.outR, frames * 4) == 0;
+    return zc_freq(r.outL, a, b);
+}
+
+static void test_snap(int n) {
+    char what[110];
+    double lvl, rip;
+    bool same;
+    double f = snapped_sine(n, 450, snap(4095), &lvl, &rip, &same);
+    snprintf(what, sizeof what, "snap %d: 450 Hz, chromatic -> A4 440 Hz (cents)", n);
+    check(fabs(cents(f, 440)) < 1, what, cents(f, 440));
+    snprintf(what, sizeof what, "snap %d: its level vs the input (dB)", n);
+    check(fabs(lvl) < 1, what, lvl);
+    snprintf(what, sizeof what, "snap %d: level ripple over 10 ms windows (dB)", n);
+    check(rip < 1.5, what, rip);
+    snprintf(what, sizeof what, "snap %d: L and R identical for identical input", n);
+    check(same, what, 0);
+
+    const double half = 450 * pow(2, (-12 * log2(450 / 440.0)) / 2 / 12);
+    f = snapped_sine(n, 450, snap(4095, 0, 0.5f));
+    snprintf(what, sizeof what, "snap %d: strength 0.5 = halfway in semitones (%.2f Hz, cents)", n, half);
+    check(fabs(cents(f, half)) < 1, what, cents(f, half));
+
+    f = snapped_sine(n, 470, snap(2741));
+    snprintf(what, sizeof what, "snap %d: 470 Hz, C major -> B4 493.88 Hz (cents)", n);
+    check(fabs(cents(f, 493.883)) < 1, what, cents(f, 493.883));
+    f = snapped_sine(n, 470, snap(2741, 1));
+    snprintf(what, sizeof what, "snap %d: 470 Hz, Db major (root 1) -> Bb4 466.16 Hz (cents)", n);
+    check(fabs(cents(f, 466.164)) < 1, what, cents(f, 466.164));
+    f = snapped_sine(n, 110 * pow(2, 0.4 / 12), snap(4095));
+    snprintf(what, sizeof what, "snap %d: A2 + 40 cents -> A2 110 Hz (cents)", n);
+    check(fabs(cents(f, 110)) < 1.5, what, cents(f, 110));
+    f = snapped_sine(n, 3520 * pow(2, -0.3 / 12), snap(4095));
+    snprintf(what, sizeof what, "snap %d: A7 - 30 cents -> A7 3520 Hz (cents)", n);
+    check(fabs(cents(f, 3520)) < 1, what, cents(f, 3520));
+}
+
+// spectral purity: a sine that needs a half-bin move (the worst case for whole-bin shifting) must come out clean:
+// sidebands at +- the hop rate (from the in-frame / across-frame mismatch) measured -47 dB at 0.5 bin
+static void test_purity(int n) {
+    char what[110];
+    const double bin = SR / n, hoprate = SR / (n / 4);
+    for (int half = 0; half < 2; ++half) {
+        const double f0 = 440 + (half ? 0.5 : 0.25) * bin;
+        const int frames = (int)(SR * 3);
+        Run r(frames);
+        sine(r.inL, frames, f0, 0.5f);
+        sine(r.inR, frames, f0, 0.5f);
+        Change c = {0, snap(4095)};
+        render(n, r, 64, 1, 1, &c, 1);
+        Spectrum s(r.outL, (int)(SR * 0.8));
+        double main, side = -300;
+        const double f = s.peak(440, 30, &main);
+        for (int sgn = -1; sgn <= 1; sgn += 2)
+            for (int m = 1; m <= 2; ++m) {
+                double db;
+                s.peak(440 + sgn * m * hoprate, 3, &db);
+                if (db > side) side = db;
+            }
+        snprintf(what, sizeof what, "purity %d: %.2f bin move: on 440 (cents)", n, half ? 0.5 : 0.25);
+        check(fabs(cents(f, 440)) < 1, what, cents(f, 440));
+        snprintf(what, sizeof what, "purity %d: %.2f bin move: hop-rate sidebands (dB re the note)", n, half ? 0.5 : 0.25);
+        check(side - main < -40, what, side - main);
+    }
+}
+
+static void test_chord(int n) {
+    char what[110];
+    const int frames = (int)(SR * 3);
+    Run r(frames);
+    sine(r.inL, frames, 450, 0.3f); sine(r.inL, frames, 590, 0.3f);
+    sine(r.inR, frames, 450, 0.3f); sine(r.inR, frames, 590, 0.3f);
+    Change c = {0, snap(145)};      // C E G
+    render(n, r, 64, 1, 1, &c, 1);
+    Spectrum s(r.outL, (int)(SR * 0.8));
+    double d1, d2, d3, d4;
+    double f1 = s.peak(392.0, 60, &d1), f2 = s.peak(659.255, 60, &d2);
+    s.peak(450, 15, &d3);
+    s.peak(590, 15, &d4);
+    snprintf(what, sizeof what, "chord %d: 450 + 590 Hz to C-E-G: 450 -> G4 392 Hz (cents)", n);
+    check(fabs(cents(f1, 392.0)) < 2, what, cents(f1, 392.0));
+    snprintf(what, sizeof what, "chord %d: 590 -> E5 659.26 Hz (cents)", n);
+    check(fabs(cents(f2, 659.255)) < 2, what, cents(f2, 659.255));
+    snprintf(what, sizeof what, "chord %d: both near the input level (dB re 0.3)", n);
+    check(fabs(d1 - 20 * log10(0.3)) < 1.5 && fabs(d2 - 20 * log10(0.3)) < 1.5, what, d1 - 20 * log10(0.3));
+    snprintf(what, sizeof what, "chord %d: what is left at 450/590 Hz (dB below the notes)", n);
+    double left = (d3 > d4 ? d3 : d4) - (d1 < d2 ? d1 : d2);
+    check(left < -30, what, left);
+}
+
+static void debug_peaks(int n, const float* inL, const float* inR, int frames, const Params& p) {
+    void* mem = malloc(specsnap::Engine::bytes(n));
+    specsnap::Engine e;
+    e.init(mem, specsnap::shared_for(n));
+    e.set_params(p);
+    float* oL = (float*)calloc(frames, 4);
+    float* oR = (float*)calloc(frames, 4);
+    int printed = 0;
+    for (int i = 0; i + 64 <= frames; i += 64) {
+        e.process(inL + i, inR + i, oL + i, oR + i, 64, 1, 1);
+        if (i > SR && (i / 64) % (n / 256) == 0 && printed < 3) {
+            ++printed;
+            printf("     frame at %.3f s: %d peaks\n", i / SR, e.peaks());
+            for (int k = 0; k < e.peaks() && k < 12; ++k) {
+                const specsnap::Peak& q = e.peak_list()[k];
+                printf("       bin %3d omega %7.3f [%3d..%3d] shift %+d d %+.3f theta %+.3f note %d\n", q.bin,
+                       q.omega, q.lo, q.hi, q.shift, q.d, q.theta, q.note);
+            }
+        }
+    }
+    printf("     output rms 1.0-2.0 s: %.5f\n", rms(oL, (int)SR, (int)(2 * SR)));
+    free(oL); free(oR); free(mem);
+}
+
+static void test_harmonic(int n) {
+    char what[110];
+    const int frames = (int)(SR * 3);
+    for (int lock = 1; lock >= 0; --lock) {
+        Run r(frames);
+        for (int h = 1; h <= 8; ++h) {
+            sine(r.inL, frames, 225.0 * h, 0.3f / h, h * 0.7);
+            sine(r.inR, frames, 225.0 * h, 0.3f / h, h * 0.7);
+        }
+        Change c = {0, snap(4095, 0, 1, lock != 0)};
+        if (g_debug && lock) debug_peaks(n, r.inL, r.inR, frames, c.p);
+        render(n, r, 64, 1, 1, &c, 1);
+        Spectrum s(r.outL, (int)(SR * 0.8));
+        if (lock) {
+            double worst = 0;
+            for (int h = 1; h <= 8; ++h) {
+                double db, f = s.peak(220.0 * h, 40, &db), e = fabs(cents(f, 220.0 * h));
+                if (g_debug) printf("     h%d %.2f Hz (want %.1f) %.2f dB\n", h, f, 220.0 * h, db);
+                if (e > worst) worst = e;
+            }
+            snprintf(what, sizeof what, "harmonic %d: lock on, 225 Hz x 1..8 -> 220 x 1..8 (worst cents)", n);
+            check(worst < 3, what, worst);
+        } else {
+            double f = s.peak(1567.98, 30, 0);
+            snprintf(what, sizeof what, "harmonic %d: lock off, h7 1575 Hz snaps alone -> G6 1567.98 (cents)", n);
+            check(fabs(cents(f, 1567.98)) < 3, what, cents(f, 1567.98));
+        }
+    }
+}
+
+static void test_stereo(int n) {
+    char what[110];
+    const int frames = (int)(SR * 3);
+    Run r(frames);
+    sine(r.inL, frames, 450, 0.5f);
+    sine(r.inR, frames, 450, -0.5f);
+    Change c = {0, snap(4095)};
+    render(n, r, 64, 1, 1, &c, 1);
+    const int a = (int)(SR * 0.6), b = (int)(SR * 2.8);
+    double fl = zc_freq(r.outL, a, b);
+    double sum = 0, ref = 0;
+    for (int t = a; t < b; ++t) { double v = r.outL[t] + r.outR[t]; sum += v * v; ref += (double)r.outL[t] * r.outL[t]; }
+    snprintf(what, sizeof what, "stereo %d: anti-phase L/R (L+R = 0) still snaps (cents)", n);
+    check(fabs(cents(fl, 440)) < 1, what, cents(fl, 440));
+    snprintf(what, sizeof what, "stereo %d: and stays anti-phase (L+R vs L, dB)", n);
+    double db = 10 * log10(sum / ref + 1e-30);
+    check(db < -60, what, db);
+
+    // a different note on each side (resolvable in the shared analysis): each snaps, nothing leaks across
+    Run d(frames);
+    sine(d.inL, frames, 450, 0.5f);
+    sine(d.inR, frames, 590, 0.5f);
+    Change c2 = {0, snap(2741)};
+    render(n, d, 64, 1, 1, &c2, 1);
+    double f0 = zc_freq(d.outL, a, b), f1 = zc_freq(d.outR, a, b);
+    snprintf(what, sizeof what, "stereo %d: L 450 / R 590 Hz, C major -> A4 / D5 (worst cents)", n);
+    double e = fabs(cents(f0, 440)) > fabs(cents(f1, 587.330)) ? fabs(cents(f0, 440)) : fabs(cents(f1, 587.330));
+    check(e < 1, what, e);
+    Spectrum sl(d.outL, (int)(SR * 0.8));
+    double dl, dx;
+    sl.peak(440, 30, &dl);
+    sl.peak(587.33, 30, &dx);
+    snprintf(what, sizeof what, "stereo %d: R's note in L (dB below L's note)", n);
+    check(dx - dl < -60, what, dx - dl);
+}
+
+static void test_hysteresis(int n) {
+    char what[110];
+    const int frames = (int)(SR * 4);
+    Run r(frames);
+    // a 5 Hz vibrato of +-0.1 semitone around the A / A# midpoint (452.9 Hz)
+    double ph = 0;
+    for (int t = 0; t < frames; ++t) {
+        double m = 69.5 + 0.1 * sin(2 * M_PI * 5 * t / SR);
+        ph += 2 * M_PI * 440 * pow(2, (m - 69) / 12) / SR;
+        r.inL[t] = r.inR[t] = 0.5f * (float)sin(ph);
+    }
+    int blocks = frames / 64 + 1;
+    int* notes = (int*)malloc(blocks * sizeof(int));
+    Change c = {0, snap(4095)};
+    render(n, r, 64, 1, 1, &c, 1, 7, notes);
+    int changes = 0, last = -9999;
+    for (int b = (int)(SR * 0.5 / 64); b < blocks - 1; ++b) {
+        if (notes[b] == -9999) continue;
+        if (last != -9999 && notes[b] != last) ++changes;
+        last = notes[b];
+    }
+    free(notes);
+    snprintf(what, sizeof what, "hysteresis %d: vibrato across the A/A# midpoint: note changes", n);
+    check(changes == 0, what, changes);
+}
+
+static void test_glide(int n) {
+    char what[110];
+    const int frames = (int)(SR * 4);
+    for (int g = 0; g < 2; ++g) {
+        Run r(frames);
+        sine(r.inL, frames, 450, 0.5f);
+        sine(r.inR, frames, 450, 0.5f);
+        const float glide = g ? 0.25f : 0.f;
+        Change ch[2] = {{0, snap(1 << 9, 0, 1, true, glide)}, {(int)(SR * 2), snap(1 << 11, 0, 1, true, glide)}};
+        render(n, r, 64, 1, 1, ch, 2);
+        // a change starts reaching the output at once (the next frame's overlap) and is complete a latency later
+        const int sw = (int)(SR * 2), at = sw + n;
+        double before = zc_freq(r.outL, sw - (int)(SR * 0.6), sw - (int)(SR * 0.01));
+        double soon = zc_freq(r.outL, at + (int)(SR * 0.08), at + (int)(SR * 0.12));
+        double late = zc_freq(r.outL, at + (int)(SR * 1.2), at + (int)(SR * 1.9));
+        if (g_debug && g)
+            for (int t = sw - 960; t < sw + n + (int)(SR * 0.4); t += 960)
+                printf("     t=%+.3f s  %.2f Hz\n", (t - sw) / SR, zc_freq(r.outL, t, t + 960));
+        if (g) {
+            // the glide rises smoothly: no 20 ms window more than 4 Hz below the one before (a blip = a phase slip; before
+            // the shift-step correction: 21-27 Hz)
+            double prev = 0, worst = 0;
+            for (int t = sw; t < sw + n + (int)(SR * 0.8); t += 960) {
+                double f = zc_freq(r.outL, t, t + 960);
+                if (prev > 0 && prev - f > worst) worst = prev - f;
+                prev = f;
+            }
+            snprintf(what, sizeof what, "glide %d: 0.25 s: smooth (largest drop between 20 ms windows, Hz)", n);
+            check(worst < 4, what, worst);
+        }
+        if (g) {
+            snprintf(what, sizeof what, "glide %d: 0.25 s: 100 ms after A -> B it is between (Hz)", n);
+            check(soon > 450 && soon < 485, what, soon);
+            snprintf(what, sizeof what, "glide %d: 0.25 s: then it arrives at B4 (cents)", n);
+            check(fabs(cents(late, 493.883)) < 1, what, cents(late, 493.883));
+        } else {
+            snprintf(what, sizeof what, "glide %d: 0: on A4 before the change (cents)", n);
+            check(fabs(cents(before, 440)) < 1, what, cents(before, 440));
+            snprintf(what, sizeof what, "glide %d: 0: on B4 100 ms after it (cents)", n);
+            check(fabs(cents(soon, 493.883)) < 3, what, cents(soon, 493.883));
+        }
+    }
+}
+
+static void test_robust(int n) {
+    char what[110];
+    const int frames = (int)(SR * 2);
+    Change c = {0, snap(2741)};
+    {
+        Run r(frames);
+        render(n, r, 64, 1, 1, &c, 1);
+        double m = 0;
+        for (int t = 0; t < frames; ++t) { double v = fabs(r.outL[t]) + fabs(r.outR[t]); if (!(v <= m)) m = v; }
+        snprintf(what, sizeof what, "robust %d: silence in = silence out", n);
+        check(m == 0, what, m);
+    }
+    {
+        Run r(frames);
+        Rng rng(5);
+        for (int t = 0; t < frames; ++t) { r.inL[t] = rng.next(); r.inR[t] = rng.next(); }
+        render(n, r, 64, 1, 1, &c, 1);
+        if (g_debug) {
+            void* mem = malloc(specsnap::Engine::bytes(n));
+            specsnap::Engine e;
+            e.init(mem, specsnap::shared_for(n));
+            e.set_params(c.p);
+            float* o = (float*)calloc(frames * 2, 4);
+            for (int i = 0; i + 64 <= frames; i += 64) e.process(r.inL + i, r.inR + i, o, o + frames, 64, 1, 1);
+            double st = 0, sw = 0, sd = 0;
+            int cnt = e.peaks(), shifted = 0;
+            for (int k = 0; k < cnt; ++k) {
+                st += e.peak_list()[k].tau; sw += e.peak_list()[k].tw; sd += fabs(e.peak_list()[k].d);
+                shifted += e.peak_list()[k].shift != 0;
+            }
+            printf("     noise: %d peaks, mean tau %.3f, mean tw %.3f, mean |d| %.3f, %d shifted\n", cnt, st / cnt,
+                   sw / cnt, sd / cnt, shifted);
+            free(o); free(mem);
+        }
+        double lv = 20 * log10(rms(r.outL, n * 2, frames) / rms(r.inL, n, frames - n));
+        bool fin = true;
+        for (int t = 0; t < frames; ++t) fin = fin && isfinite(r.outL[t]) && isfinite(r.outR[t]);
+        snprintf(what, sizeof what, "robust %d: full-scale noise: finite, level kept (dB)", n);
+        check(fin && fabs(lv) < 1.5, what, lv);
+    }
+    {
+        Run r(frames);
+        for (int t = 0; t < frames; ++t) {
+            r.inL[t] = (t / 100) % 2 ? 1.f : -1.f;      // 240 Hz square, full scale
+            r.inR[t] = 0.7f;                            // DC
+        }
+        render(n, r, 64, 1, 1, &c, 1);
+        bool fin = true;
+        double pk = 0;
+        for (int t = 0; t < frames; ++t) {
+            fin = fin && isfinite(r.outL[t]) && isfinite(r.outR[t]);
+            if (fabs(r.outL[t]) > pk) pk = fabs(r.outL[t]);
+        }
+        snprintf(what, sizeof what, "robust %d: full-scale square + DC: finite, bounded (peak)", n);
+        check(fin && pk < 3, what, pk);
+    }
+    {
+        Run r(frames), q(frames);
+        sine(r.inL, frames, 450, 0.3f); sine(r.inL, frames, 590, 0.3f);
+        Rng rng(9);
+        for (int t = 0; t < frames; ++t) r.inR[t] = 0.2f * rng.next();
+        memcpy(q.inL, r.inL, frames * 4); memcpy(q.inR, r.inR, frames * 4);
+        render(n, r, 64, 1, 1, &c, 1);
+        render(n, q, 0, 1, 1, &c, 1);
+        snprintf(what, sizeof what, "robust %d: snapping, random block sizes = blocks of 64 (bitwise)", n);
+        check(memcmp(q.outL, r.outL, frames * 4) == 0 && memcmp(q.outR, r.outR, frames * 4) == 0, what, 0);
+    }
+}
+
+// a rough cost per hop (both channels): native = this PC, under qemu meaningless (CPU is measured on the module)
+static void bench(int n) {
+    const int frames = (int)(SR * 4);
+    const char* names[] = {"noise", "harmonic tone"};
+    for (int kind = 0; kind < 2; ++kind) {
+        Run r(frames);
+        Rng rng(3);
+        for (int t = 0; t < frames; ++t) {
+            if (kind == 0) { r.inL[t] = 0.5f * rng.next(); r.inR[t] = 0.5f * rng.next(); }
+        }
+        if (kind == 1) for (int h = 1; h <= 20; ++h) { sine(r.inL, frames, 110.0 * h, 0.3f / h); sine(r.inR, frames, 110.0 * h, 0.3f / h); }
+        Change c = {0, snap(2741)};
+        clock_t t0 = clock();
+        render(n, r, 64, 1, 1, &c, 1);
+        double us = 1e6 * (clock() - t0) / CLOCKS_PER_SEC / (frames / (n / 4.0));
+        printf("info bench %d %-14s %.1f us per hop (budget at 48 kHz: %.0f us per hop for 100%% of a core)\n", n,
+               names[kind], us, 1e6 * n / 4 / SR);
+    }
+}
+
+int main(int argc, char** argv) {
     if (!specsnap::init_shared()) { printf("FAIL init_shared\n"); return 1; }
+    g_debug = getenv("SPECSNAP_DEBUG") != 0;
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
     printf("build: ARM NEON (pffft simd size %d)\n", pffft_simd_size());
 #else
     printf("build: native (pffft simd size %d)\n", pffft_simd_size());
 #endif
-    for (int i = 0; i < (int)(sizeof(specsnap::kSizes) / sizeof(int)); ++i) test_fft(specsnap::kSizes[i]);
-    for (int i = 0; i < (int)(sizeof(specsnap::kSizes) / sizeof(int)); ++i) test_engine(specsnap::kSizes[i]);
+    const int ns = (int)(sizeof(specsnap::kSizes) / sizeof(int));
+    for (int i = 0; i < ns; ++i) test_fft(specsnap::kSizes[i]);
+    for (int i = 0; i < ns; ++i) {
+        const int n = specsnap::kSizes[i];
+        test_identity(n);
+        test_snap(n);
+        test_purity(n);
+        test_chord(n);
+        test_harmonic(n);
+        test_stereo(n);
+        test_hysteresis(n);
+        test_glide(n);
+        test_robust(n);
+    }
+    if (argc > 1 && strcmp(argv[1], "--bench") == 0)
+        for (int i = 0; i < ns; ++i) bench(specsnap::kSizes[i]);
     specsnap::destroy_shared();
     printf("%s: %d failed\n", g_fail ? "FAILED" : "PASSED", g_fail);
     return g_fail;

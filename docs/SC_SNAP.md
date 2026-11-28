@@ -51,6 +51,50 @@ tools/sc_snap_tests.py     NRT renders through the module's own scsynth under qe
 sc/10_sc_snapcheck.scd     the hardware check patch (step 0)
 ```
 `mask` is a 12-bit pitch-class set **relative to root** (bit 0 = the root, 4095 = chromatic); root 0..11 = C..B.
+Class helpers: `SpecSnap.major` (2741), `.minor` (1453), `.majorPent` (661), `.minorPent` (1193), `.chromatic`,
+`SpecSnap.maskOf([0, 4, 7])`. Inputs after `fftSize`: `glide` (s), `harmonic` (0/1, default 1).
+
+## Step 2: the pitch mapping (built 2026-11-28 while the owner was away: decisions to review)
+Per hop, in `Engine::analyse()` / `synthesise()`:
+1. **Peaks** on the stereo power sum |L|^2 + |R|^2 (anti-phase content still counts): local maxima over +-2
+   bins, above -70 dB of the frame's loudest and -100 dBFS, 30 Hz and up.
+2. **Frequency** from the louder channel's phase advance since the last frame (instantaneous frequency). A local
+   maximum whose phase says it is more than a bin away is a sidelobe of a neighbour: not a peak.
+3. **Tonality** per peak: a sinusoid's two neighbour bins report the same frequency, and so does the magnitude
+   shape (parabolic); noise doesn't. tau = 1 below 0.1 bin of disagreement, 0 above 0.3; smoothed over the track.
+   **Only tonal peaks move** (the move is scaled by it). Without this, full-scale noise lost 3.2 dB (shifted noise
+   peaks don't persist, so overlapping frames add incoherently) and warbled; with it, -1 to -1.4 dB.
+4. **Regions:** each peak owns the bins to the quietest bin between it and its neighbours.
+5. **Note:** the nearest allowed note (mask relative to root, A4 = 440). **Hysteresis** 0.3 semitone, but only once a
+   track is 4 frames old: onset frames are partly empty and misjudge pitch; a sticky onset decision snapped 470 Hz
+   to A instead of B and a whole 225 Hz harmonic tone to A#3 instead of A3 (found by the tests).
+6. **Harmonic lock** (`harmonic` = 1, default): a partial within 30 cents of h x a lower tonal peak (h = 2..16)
+   takes that peak's correction, so a note's harmonics stay harmonic (lock off: each snaps alone, and the 7th
+   harmonic of an in-tune A3 is bent onto G6). Only tonal peaks are fundamentals (in noise nearly every peak sits
+   near a harmonic of another).
+7. **Glide:** the correction follows a change with a one-pole of `glide` seconds (0 = at once); a new peak starts at
+   its target. **Strength** scales the correction in semitones (0.5 = halfway).
+8. **Move** (Laroche-Dolson): the region shifts by a whole number of bins and is rotated by a per-track phase that
+   advances 2 pi delta hop / n per frame, so the frequency is exact (0.001 cent in the tests). The whole-bin shift
+   keeps its value while within 0.6 of the exact one. **When it steps, the rotation is corrected by pi per bin**
+   (lines the new frame up with the older ones at its centre). Without it the overlap-add slipped phase by up to
+   pi at every step, heard as blips in a glide (27 Hz dips in 20 ms windows; now about 2-3 Hz). The factor was
+   measured: 0 / 0.5 / 0.75 / 1.0 / 1.25 pi gave 27 / 13 / 8.5 / 1.8 / 5.0 Hz.
+9. L and R get the same moves and rotations: the image and the L/R phase relation stay (anti-phase stays exact).
+
+Known limits:
+- The in-frame position is whole bins, so a partial needing a half-bin move carries hop-rate sidebands at **-47 dB**
+  (measured, the worst case; a quarter bin: below -50 dB). A fractional relocation of the main lobe would remove
+  them; not worth the cost so far.
+- **Stereo-linked analysis can't separate different L and R content closer than ~2 bins** (20-25 Hz at 4096): such
+  a pair reads as non-tonal and passes unshifted (fail-safe, not garbled). Found when a test put 450 Hz on L and
+  470 Hz on R.
+- Transients still go through the shifter (step 3, `transients`, is not built).
+
+Cost on the PC (native, one unit, both channels): 4096 = 0.13 ms per hop on a harmonic tone, 0.46 ms on full-scale
+noise (the most peaks); 2048 = 0.08 / 0.16 ms. That is 0.6-2.1 % of a PC core; the Pi at 1.2 GHz is several times
+slower, and a hop's work lands in one 64-sample block (the burst question): the hardware check measures it.
+`test_core --bench` prints these.
 
 ## Test bench
 ```
@@ -65,6 +109,17 @@ python tools/scbundle.py --specsnap        # -> firmware/dist/stage_snapcheck/ (
 - `wsl` re-parses its command line (quotes are lost): run scripts from files, and set `MSYS_NO_PATHCONV=1` from Git
   Bash so `/mnt/c/...` isn't rewritten.
 
+Results 2026-11-28, step 2 (`specsnap_build.sh`: 84 core checks, native and NEON under qemu; `sc_snap_tests.py`:
+38 checks):
+- identity at strength 0 and with mask 0 still exact through the peak path; block-size independence while snapping;
+- snapping within 1 cent (measured 0.001): chromatic, strength 0.5, C major, Db major, A2 + 40 c, A7 - 30 c;
+- chord (450 + 590 Hz to C-E-G): 392 / 659.26 Hz within 0.03 c, the old pitches -125 dB; harmonic tone 225 x 1..8 ->
+  220 x 1..8 within 0.08 c (lock off: h7 alone on G6); stereo anti-phase, and different notes per side;
+- hysteresis (vibrato on the A/A# midpoint: no flips); glide (between after 100 ms, on B4 after 1 s, smooth);
+  purity (-47 dB sidebands at a half-bin move); silence, full-scale noise (level kept), full-scale square + DC;
+- through the module's scsynth under qemu: a different sine per side, C major, then `n_set` root 1: all four notes
+  within 0.003 cent.
+
 Results 2026-11-28 (step 0/1: the STFT identity):
 - core, native (SSE) and armhf/NEON under qemu: 18/18. PFFFT round trip 3e-7; wet = input delayed n (1.5e-7);
   random block sizes bit-identical to 64; mix 0 bit-exact; impulse latency exactly n; aliased buffers.
@@ -73,25 +128,30 @@ Results 2026-11-28 (step 0/1: the STFT identity):
   mount/umount: 4 checks.
 - ABI: NEEDED libstdc++/libm/libgcc_s/libc/ld-linux; versions GLIBC_2.4, GCC_3.5, CXXABI_1.3, all on the module.
 
-## Hardware check (step 0, staged in `firmware/dist/stage_snapcheck/`)
+## Hardware check (steps 0-2, staged in `firmware/dist/stage_snapcheck/`, re-staged with step 2)
 Copy `sc_runtime.tgz` (replaces the old one; the first load after it reinstalls the runtime, a few seconds longer)
 and `10_sc_snapcheck.scd` to the stick root. SC bank (right Speed light blue), orange page, **Reset**.
-1. Audio in: the output sounds exactly like the input, ~85 ms late. Turning Blend changes nothing (no phasing).
+The check patch's controls (a test panel, not the instrument's): Window = snap strength (CCW none), Start = scale
+(chromatic, major, minor, major pent, minor pent), Pitch = root (click = C), Blend = dry/wet, Density = 1..8
+units, Freeze = FFT 2048, Source = baseline (no SpecSnap), Record = write a report line.
+1. Window CCW: the output sounds exactly like the input, ~85 ms late. Turning Blend changes nothing (no phasing).
 2. Record: a high blip = a line written to `snapcheck.txt` (a low tone = the write failed; a low tone every 2 s =
    the SpecSnap class is missing, i.e. the old runtime).
 3. Press Record at: Density CCW (1 unit); noon (5); CW (8); Freeze on (2048) at CCW and CW; Source on (baseline).
-   Wait ~10 s after each change before pressing (the CPU window). Listen for crackles at 8 units.
-4. Bring back `snapcheck.txt`.
+   Wait ~10 s after each change before pressing (the CPU window). Listen for crackles at 8 units. (The 7 silent
+   units always snap chromatic at full strength; the line also records the audible unit's settings.)
+4. Listening (Density CCW): Window CW, play something melodic or a chord; try the scales and roots. Listen for
+   warble, roughness, smeared attacks (expected: transients still go through the shifter) and how bass behaves.
+5. Bring back `snapcheck.txt`, and say how it sounded.
 Revert: copy back `firmware/dist/stage_uf2/2_install/sc_runtime.tgz` (sha256 3ae3a8a8…, the runtime without SpecSnap).
 
 ## Plan (from the 2026-11-28 walk-through)
 0. Pipeline + hardware check. **Built and tested offline; awaiting the hardware check.**
 1. STFT engine: identity, latency, NEON = scalar. **Done with step 0.** Still open: spreading a hop's work over
    the blocks inside it (a hop's FFTs all land in one 64-sample block); decide from the hardware CPU figures.
-2. Peak-locked shifting: phase-delta instantaneous frequency, peaks + regions (Laroche-Dolson), phase propagation
-   with peaks tracked across frames; tests: a 450 Hz sine snaps to 440 within cents, chords to a mask, strength
-   0.5 = halfway, no phasiness in a held tone. Goes in `Engine::frame()` (stereo-linked: analysis of the sum).
-3. HPSS: causal median soft masks on the sum, the percussive part bypasses the shifter (`transients`).
+2. Peak-locked shifting. **Built and tested offline 2026-11-28** (above); awaiting the hardware check with it.
+3. HPSS: causal median soft masks on the sum, the percussive part bypasses the shifter (`transients`). Next, sized
+   by the hardware CPU figures (the medians cost about as much as the peak work).
 4. CPU on the device, then formant preservation if there is headroom.
 5. Panel walk-through with the owner, step by step (NEXT_BUILDS §2), then `sc/10_sc_snap.scd`, docs, manual, stick.
 

@@ -13,19 +13,57 @@ namespace {
 
 const int kNumSizes = sizeof(kSizes) / sizeof(kSizes[0]);
 const size_t kAlign = 64;
+const float kPi = 3.14159265358979f;
+const float kTwoPi = 6.28318530717959f;
 Shared g_shared[kNumSizes];
+
+// analysis constants (docs/SC_SNAP.md, "Step 2")
+const float kFmin = 30.f;           // Hz: lower peaks are not moved
+const float kRelFloor = 1e-7f;      // a peak's power vs the frame's loudest (-70 dB)
+const float kAbsFloor = 1e-5f;      // amplitude of the quietest sine that counts as a peak (-100 dBFS)
+const float kFundFloor = 1e-4f;     // power vs the loudest for a peak to be a harmonic-lock fundamental (-40 dB)
+const int kMaxFund = 48;            // fundamentals considered for the harmonic lock
+const int kMaxHarm = 16;            // highest harmonic number locked
+const float kHarmCents = 30.f;      // how close (cents) a partial must be to h * f0 to lock
+const float kHyst = 0.3f;           // semitones: a peak keeps its note unless another is this much closer
+const int kHystAge = kOverlap;      // ... once its track is this many frames old (onset frames misjudge pitch)
+const float kTrackTol = 0.03f;      // relative frequency window for matching a peak to last frame's
+// tonality: for a sinusoid the phase-advance frequency and the magnitude peak (parabolic) agree; for a noise
+// peak they don't. tau = 1 below kTonalLo bins of disagreement, 0 above kTonalHi. Non-tonal peaks aren't moved:
+// moving noise peaks that don't persist adds overlapping frames incoherently (-3 dB) and only makes it warble
+const float kTonalLo = 0.1f, kTonalHi = 0.3f;
+const float kTonalSmooth = 0.5f;    // per frame, towards this frame's tau
+const float kShiftHyst = 0.6f;      // a region keeps its integer shift while within this of the exact one
 
 float* align_up(void* p) {
     uintptr_t u = (reinterpret_cast<uintptr_t>(p) + kAlign - 1) & ~(uintptr_t)(kAlign - 1);
     return reinterpret_cast<float*>(u);
 }
 
-size_t padded(int n) {      // floats per array, rounded up so every array starts aligned
-    size_t per = kAlign / sizeof(float);
-    return ((size_t)n + per - 1) / per * per;
+size_t padded(size_t count, size_t elem) {      // bytes, rounded up to the alignment
+    size_t b = count * elem;
+    return (b + kAlign - 1) / kAlign * kAlign;
 }
 
-const int kArrays = kChannels * 3 + 3;      // in, acc, dry per channel + buf, spec, work
+const int kArrays = kChannels * 5 + 4;      // in, acc, dry, spec, prev per channel + pow, buf, out, work
+
+inline float princarg(float x) { return x - kTwoPi * floorf(x / kTwoPi + 0.5f); }
+
+inline bool allowed(int mask, int pc) { return (mask >> (((pc % 12) + 12) % 12)) & 1; }
+
+// frequency (bins) of the component in bin k (1 <= k < n/2) from its phase advance over one hop
+inline float phase_freq(const float* cur, const float* prv, int k, float adv) {
+    const float cr = cur[2 * k], ci = cur[2 * k + 1], pr = prv[2 * k], pi = prv[2 * k + 1];
+    const float zr = cr * pr + ci * pi, zi = ci * pr - cr * pi;     // cur * conj(prev)
+    return k + princarg(atan2f(zi, zr) - adv * k) / adv;
+}
+
+// bin k of an ordered real spectrum: [0] = DC, [1] = Nyquist, then (re, im) pairs
+inline void get_bin(const float* s, int k, int half, float& re, float& im) {
+    if (k == 0) { re = s[0]; im = 0.f; }
+    else if (k == half) { re = s[1]; im = 0.f; }
+    else { re = s[2 * k]; im = s[2 * k + 1]; }
+}
 
 }  // namespace
 
@@ -69,27 +107,41 @@ const Shared* shared_for(int n) {
     return 0;
 }
 
-size_t Engine::bytes(int n) { return kAlign + sizeof(float) * padded(n) * kArrays; }
+size_t Engine::bytes(int n) {
+    const size_t peaks = n / 4;
+    return kAlign + kArrays * padded(n, sizeof(float)) + padded(peaks, sizeof(Peak)) +
+           2 * padded(peaks, sizeof(Track));
+}
 
 void Engine::init(void* block, const Shared* sh) {
     sh_ = sh;
+    p_ = Params();
     n_ = sh->n;
     hop_ = n_ / kOverlap;
     pos_ = 0;
     dpos_ = 0;
+    maxpk_ = n_ / 4;
+    npk_ = 0;
+    ntr_ = 0;
     // periodic Hann squared, summed over 4x overlap = 1.5; the FFT pair scales by n
     scale_ = 1.0f / (n_ * 1.5f);
-    float* p = align_up(block);
-    size_t step = padded(n_);
-    memset(p, 0, sizeof(float) * step * kArrays);
-    for (int c = 0; c < kChannels; ++c) {
-        in_[c] = p; p += step;
-        acc_[c] = p; p += step;
-        dry_[c] = p; p += step;
+    char* p = reinterpret_cast<char*>(align_up(block));
+    char* start = p;
+    const size_t arr = padded(n_, sizeof(float));
+    float** arrays[kArrays] = {&in_[0], &acc_[0], &dry_[0], &spec_[0], &prev_[0],
+                               &in_[1], &acc_[1], &dry_[1], &spec_[1], &prev_[1],
+                               &pow_, &buf_, &out_, &work_};
+    for (int i = 0; i < kArrays; ++i) {
+        *arrays[i] = reinterpret_cast<float*>(p);
+        p += arr;
     }
-    buf_ = p; p += step;
-    spec_ = p; p += step;
-    work_ = p;
+    pk_ = reinterpret_cast<Peak*>(p);
+    p += padded(maxpk_, sizeof(Peak));
+    tr_ = reinterpret_cast<Track*>(p);
+    p += padded(maxpk_, sizeof(Track));
+    trn_ = reinterpret_cast<Track*>(p);
+    p += padded(maxpk_, sizeof(Track));
+    memset(start, 0, p - start);
 }
 
 void Engine::process(const float* inL, const float* inR, float* outL, float* outR, int frames, float mix0,
@@ -122,22 +174,230 @@ void Engine::hop() {
     const int tail = n_ - hop_;
     for (int c = 0; c < kChannels; ++c) {
         float* in = in_[c];
-        float* acc = acc_[c];
         for (int k = 0; k < n_; ++k)
             buf_[k] = in[k] * w[k];
-        pffft_transform_ordered(sh_->fft, buf_, spec_, work_, PFFFT_FORWARD);
-        frame(c, spec_);
-        pffft_transform_ordered(sh_->fft, spec_, buf_, work_, PFFFT_BACKWARD);
+        pffft_transform_ordered(sh_->fft, buf_, spec_[c], work_, PFFFT_FORWARD);
+        memmove(in, in + hop_, sizeof(float) * tail);
+    }
+    analyse();
+    const float s = scale_;
+    for (int c = 0; c < kChannels; ++c) {
+        float* acc = acc_[c];
+        synthesise(spec_[c], out_);
+        pffft_transform_ordered(sh_->fft, out_, buf_, work_, PFFFT_BACKWARD);
         // the first hop samples were played: shift them out, then add this frame
         memmove(acc, acc + hop_, sizeof(float) * tail);
         memset(acc + tail, 0, sizeof(float) * hop_);
-        const float s = scale_;
         for (int k = 0; k < n_; ++k)
             acc[k] += buf_[k] * w[k] * s;
-        memmove(in, in + hop_, sizeof(float) * tail);
+        // this frame's input spectrum is the next frame's "previous"
+        float* t = prev_[c];
+        prev_[c] = spec_[c];
+        spec_[c] = t;
     }
 }
 
-void Engine::frame(int, float*) {}
+void Engine::analyse() {
+    const int half = n_ / 2;
+    const float sr = p_.sr > 0 ? p_.sr : 48000.f;
+    const float binhz = sr / n_;
+    const float adv = kTwoPi * hop_ / n_;          // expected phase advance per bin per hop
+    const float* L = spec_[0];
+    const float* R = spec_[1];
+
+    // power of the stereo sum (|L|^2 + |R|^2: anti-phase content still counts)
+    float maxp = 0.f;
+    for (int k = 0; k <= half; ++k) {
+        float lr, li, rr, ri;
+        get_bin(L, k, half, lr, li);
+        get_bin(R, k, half, rr, ri);
+        const float pw = lr * lr + li * li + rr * rr + ri * ri;
+        pow_[k] = pw;
+        if (pw > maxp) maxp = pw;
+    }
+    const float a = kAbsFloor * n_ / 4;
+    float thr = maxp * kRelFloor;
+    if (thr < a * a) thr = a * a;
+
+    // peaks: local maxima over +-2 bins whose phase advance says they are a component here (a leakage sidelobe
+    // of a stronger neighbour reports that neighbour's frequency, more than a bin away, and is skipped)
+    int kmin = (int)ceilf(kFmin / binhz);
+    if (kmin < 2) kmin = 2;
+    const int kmax = half - 3;
+    int np = 0;
+    for (int k = kmin; k <= kmax && np < maxpk_; ++k) {
+        const float pw = pow_[k];
+        if (!(pw > thr && pw > pow_[k - 1] && pw >= pow_[k + 1] && pw > pow_[k - 2] && pw >= pow_[k + 2]))
+            continue;
+        // frequency from the louder channel's phase advance since the last frame
+        const float* cur = (L[2 * k] * L[2 * k] + L[2 * k + 1] * L[2 * k + 1] >=
+                            R[2 * k] * R[2 * k] + R[2 * k + 1] * R[2 * k + 1]) ? L : R;
+        const float* prv = cur == L ? prev_[0] : prev_[1];
+        const float cr = cur[2 * k], ci = cur[2 * k + 1], pr = prv[2 * k], pi = prv[2 * k + 1];
+        const float pp = pr * pr + pi * pi;
+        // the magnitude estimate: parabolic interpolation of the log power
+        const float l0 = logf(pow_[k - 1] + 1e-30f), l1 = logf(pw + 1e-30f), l2 = logf(pow_[k + 1] + 1e-30f);
+        const float den = l0 - 2 * l1 + l2;
+        const float parab = k + (den < 0 ? 0.5f * (l0 - l2) / den : 0.f);
+        float omega, tau = 1.f;
+        if (pp > (cr * cr + ci * ci) * 1e-4f) {
+            omega = phase_freq(cur, prv, k, adv);
+            if (fabsf(omega - k) > 1.f)
+                continue;
+            // a sinusoid's main lobe: both neighbours report its frequency too, and so does the magnitude shape
+            float dis = fabsf(omega - parab);
+            for (int b = k - 1; b <= k + 1; b += 2) {
+                const float qq = prv[2 * b] * prv[2 * b] + prv[2 * b + 1] * prv[2 * b + 1];
+                const float cc = cur[2 * b] * cur[2 * b] + cur[2 * b + 1] * cur[2 * b + 1];
+                if (qq > cc * 1e-4f) {
+                    const float e = fabsf(phase_freq(cur, prv, b, adv) - omega);
+                    if (e > dis) dis = e;
+                }
+            }
+            tau = dis <= kTonalLo ? 1.f : (dis >= kTonalHi ? 0.f : (kTonalHi - dis) / (kTonalHi - kTonalLo));
+        } else {
+            omega = parab;      // an onset (nothing here last frame)
+        }
+        Peak& q = pk_[np++];
+        q.bin = k;
+        q.omega = omega;
+        q.power = pw;
+        q.tau = tau;
+    }
+    npk_ = np;
+
+    // regions: each peak owns the bins down to the quietest bin between it and its neighbours
+    for (int i = 0; i < np; ++i) {
+        if (i == 0) pk_[i].lo = 0;
+        if (i + 1 < np) {
+            int b = pk_[i].bin + 1;
+            for (int k = b + 1; k < pk_[i + 1].bin; ++k)
+                if (pow_[k] < pow_[b]) b = k;
+            pk_[i].hi = b - 1;
+            pk_[i + 1].lo = b;
+            if (pk_[i].hi < pk_[i].bin) { pk_[i].hi = pk_[i].bin; pk_[i + 1].lo = pk_[i].bin + 1; }
+        } else {
+            pk_[i].hi = half;
+        }
+    }
+
+    // notes, continuity, shifts
+    const float alpha = p_.glide > 0 ? 1.f - expf(-(float)hop_ / sr / p_.glide) : 1.f;
+    const int mask = p_.mask & 4095;
+    const int root = ((p_.root % 12) + 12) % 12;
+    const float strength = p_.strength < 0 ? 0.f : (p_.strength > 1 ? 1.f : p_.strength);
+    int fund[kMaxFund];
+    int nfund = 0;
+    int j = 0;      // two-pointer into last frame's tracks (both ascending)
+    for (int i = 0; i < np; ++i) {
+        Peak& q = pk_[i];
+        const float f = q.omega * binhz;
+        const float m = 69.f + 12.f * log2f(f / 440.f);
+
+        const Track* t = 0;
+        while (j + 1 < ntr_ && tr_[j + 1].omega <= q.omega) ++j;
+        const float tol = q.omega * kTrackTol > 1.f ? q.omega * kTrackTol : 1.f;
+        for (int c = j; c <= j + 1 && c < ntr_; ++c)
+            if (fabsf(tr_[c].omega - q.omega) <= tol && (!t || fabsf(tr_[c].omega - q.omega) < fabsf(t->omega - q.omega)))
+                t = &tr_[c];
+
+        q.age = t ? t->age + 1 : 0;
+        q.tw = t ? t->tw + (q.tau - t->tw) * kTonalSmooth : q.tau;
+
+        bool locked = false;
+        if (p_.harmonic) {
+            int best = -1;
+            for (int u = 0; u < nfund; ++u) {
+                const Peak& g = pk_[fund[u]];
+                const float h = q.omega / g.omega;
+                const int hr = (int)floorf(h + 0.5f);
+                if (hr < 2 || hr > kMaxHarm) continue;
+                if (fabsf(1200.f * log2f(h / hr)) > kHarmCents) continue;
+                if (best < 0 || g.power > pk_[best].power) best = fund[u];
+            }
+            if (best >= 0) {
+                q.d = pk_[best].d;
+                q.note = kNoNote;
+                // a harmonic of a tonal fundamental is real even if a neighbour blurs its own estimate
+                if (pk_[best].tw > q.tw) q.tw = pk_[best].tw;
+                locked = true;
+            }
+        }
+        if (!locked) {
+            int note = kNoNote;
+            if (mask) {
+                const float rel = m - root;
+                const int c0 = (int)floorf(rel + 0.5f);
+                float bestd = 1e9f;
+                for (int n = c0 - 7; n <= c0 + 7; ++n)
+                    if (allowed(mask, n) && fabsf(n - rel) < bestd) { bestd = fabsf(n - rel); note = n + root; }
+                // hysteresis: keep last frame's note unless the new one is clearly closer (not at onsets, whose
+                // first frames are partly empty and misjudge the pitch)
+                if (t && t->age >= kHystAge && t->note != kNoNote && note != kNoNote && t->note != note &&
+                    allowed(mask, t->note - root) && fabsf(m - t->note) <= fabsf(m - note) + kHyst)
+                    note = t->note;
+            }
+            const float target = note == kNoNote ? 0.f : (float)note - m;
+            q.d = (t && alpha < 1.f) ? t->d + (target - t->d) * alpha : target;
+            q.note = note;
+            // only tonal peaks are fundamentals: in noise nearly every peak sits near a harmonic of another
+            if (nfund < kMaxFund && q.power >= maxp * kFundFloor && q.tw >= 0.5f) fund[nfund++] = i;
+        }
+
+        // the move: exact frequency through the phase rotation, the bins by a whole number (kept while it is
+        // close enough, so a correction near x.5 bins doesn't flap). When the whole-bin shift steps, the in-frame
+        // frequency jumps a bin: the rotation is corrected by pi per bin, which lines the new frame up with the
+        // older ones at its centre (n/2 into the frame; measured best of 0..1.25 pi, docs/SC_SNAP.md), else the
+        // overlap-add slips phase by up to pi, heard as a blip during glides
+        const float ratio = exp2f(strength * q.tw * q.d / 12.f);
+        const float delta = q.omega * (ratio - 1.f);        // bins
+        int shift = (int)floorf(delta + 0.5f);
+        if (t && fabsf(delta - t->shift) <= kShiftHyst) shift = t->shift;
+        q.shift = shift;
+        float theta = (t ? t->theta : 0.f) + adv * delta;
+        if (t && shift != t->shift) theta -= kPi * (float)(shift - t->shift);
+        q.theta = princarg(theta);
+        q.rc = cosf(q.theta);
+        q.rs = sinf(q.theta);
+
+        Track& nt = trn_[i];
+        nt.omega = q.omega;
+        nt.d = q.d;
+        nt.theta = q.theta;
+        nt.tw = q.tw;
+        nt.note = q.note;
+        nt.shift = q.shift;
+        nt.age = q.age;
+    }
+    Track* tmp = tr_;
+    tr_ = trn_;
+    trn_ = tmp;
+    ntr_ = np;
+}
+
+void Engine::synthesise(const float* spec, float* out) const {
+    const int half = n_ / 2;
+    if (npk_ == 0) {
+        memcpy(out, spec, sizeof(float) * n_);
+        return;
+    }
+    memset(out, 0, sizeof(float) * n_);
+    for (int i = 0; i < npk_; ++i) {
+        const Peak& q = pk_[i];
+        const float rc = q.rc, rs = q.rs;
+        int lo = q.lo, hi = q.hi;
+        if (lo + q.shift < 0) lo = -q.shift;
+        if (hi + q.shift > half) hi = half - q.shift;
+        for (int k = lo; k <= hi; ++k) {
+            float re, im;
+            get_bin(spec, k, half, re, im);
+            const float yr = re * rc - im * rs, yi = re * rs + im * rc;
+            const int k2 = k + q.shift;
+            if (k2 == 0) out[0] += yr;
+            else if (k2 == half) out[1] += yr;
+            else { out[2 * k2] += yr; out[2 * k2 + 1] += yi; }
+        }
+    }
+}
 
 }  // namespace specsnap

@@ -10,7 +10,8 @@ Needs (docs/SC_SNAP.md, "Test bench"):
   - the PC's sclang 3.10.4, for the SynthDefs and the score (the class comes from the repo, nothing is installed).
 Renders:
   main    4096 (mix 1, then 0 at 2 s) on outs 0-1 and 2048 on outs 2-3: wet = input delayed n, dry bit-exact;
-  lowmem  -m 100 KB: the 4096 unit can't get its memory and passes through (no delay), the 2048 unit still runs.
+  pitch   a different sine per side through SpecSnap with C major, then root 1 by n_set: their notes (1 cent);
+  lowmem  -m 260 KB: the 4096 unit can't get its memory and passes through (no delay), the 2048 unit still runs.
 Then sc/10_sc_snapcheck.scd (the hardware check patch) runs live on the PC, driven by OSC as the firmware sends it.
 """
 import os
@@ -79,17 +80,28 @@ var dir = "%(dir)s";
 var mk = { |name, n, out|
 	SynthDef(name, { |mix = 1|
 		var in = SoundIn.ar([0, 1]);
-		Out.ar(out, SpecSnap.ar(in[0], in[1], mix: mix, fftSize: n));
+		Out.ar(out, SpecSnap.ar(in[0], in[1], strength: 0, mix: mix, fftSize: n));
 	})
 };
 var d1 = mk.(\snap4096, 4096, 0), d2 = mk.(\snap2048, 2048, 2);
+// pitch: the controls as a patch would drive them (n_set), FFT 4096 on outs 0-1
+var dp = SynthDef(\snapPitch, { |mask = 2741, root = 0, strength = 1|
+	var in = SoundIn.ar([0, 1]);
+	Out.ar(0, SpecSnap.ar(in[0], in[1], mask, root, strength));
+});
 var score = Score([
 	[0.0, [\d_recv, d1.asBytes], [\d_recv, d2.asBytes],
 		[\s_new, \snap4096, 1000, 0, 0], [\s_new, \snap2048, 1001, 0, 0]],
 	[2.0, [\n_set, 1000, \mix, 0]],
 	[%(seconds)s, [\c_set, 0, 0]]
 ]);
+var pitch = Score([
+	[0.0, [\d_recv, dp.asBytes], [\s_new, \snapPitch, 1000, 0, 0]],
+	[2.0, [\n_set, 1000, \root, 1]],
+	[%(seconds)s, [\c_set, 0, 0]]
+]);
 score.writeOSCFile(dir ++ "/score.osc");
+pitch.writeOSCFile(dir ++ "/score_pitch.osc");
 ("SNAP SCORE OK " ++ SpecSnap.latency(4096)).postln;
 0.exit;
 )
@@ -122,7 +134,7 @@ def make_score(work):
     return ok
 
 
-def render(work, name, extra):
+def render(work, name, extra, score="score.osc", inp="in.wav"):
     plugdir = os.path.join(work, "plugins")
     os.makedirs(plugdir, exist_ok=True)
     with open(PLUGIN, "rb") as a, open(os.path.join(plugdir, "SpecSnap.so"), "wb") as b:
@@ -133,7 +145,7 @@ def render(work, name, extra):
         os.remove(out)
     cmd = ["wsl", "-u", "andy", "--", "qemu-arm-static", "-L", WSL_HOME + "/armroot",
            "-E", "LD_LIBRARY_PATH=" + bundle, bundle + "/scsynth",
-           "-N", wsl_path(os.path.join(work, "score.osc")), wsl_path(os.path.join(work, "in.wav")), wsl_path(out),
+           "-N", wsl_path(os.path.join(work, score)), wsl_path(os.path.join(work, inp)), wsl_path(out),
            str(SR), "WAV", "float", "-i", "2", "-o", "4", "-z", "64",
            "-U", WSL_HOME + "/sc_linkcheck/plugins:" + wsl_path(plugdir)] + extra
     r = subprocess.run(cmd, capture_output=True, timeout=600)
@@ -265,6 +277,11 @@ def patch_test(work):
         send("blend", 0.5)
         send("density", 1.0)
         check(wait_for("SNAPCHECK units=8", 5), "patch: Density CW = 8 units")
+        send("window", 0.7)
+        send("start", 0.3)
+        send("pitch", 0.65)
+        check(wait_for("SNAPCHECK scale=major", 5) and wait_for("SNAPCHECK root=3", 5),
+              "patch: Start 0.3 = major, Pitch 0.65 = root 3 (Eb)")
         time.sleep(1.5)
         send("record", 1)       # press 1
         check(wait_for("SNAPCHECK report", 5), "patch: Record writes a report")
@@ -290,14 +307,22 @@ def patch_test(work):
         print("     | " + l)
     check(len(rep) == 2, "patch: two presses = two report lines (the load value is ignored)", len(rep))
     if len(rep) == 2:
-        check("units=8" in rep[0] and "fft=4096" in rep[0] and "class=yes" in rep[0],
-              "patch: report 1 = fft 4096, 8 units, class present")
+        check("units=8" in rep[0] and "fft=4096" in rep[0] and "class=yes" in rep[0]
+              and "snap=0.7 major root 3" in rep[0],
+              "patch: report 1 = fft 4096, 8 units, snap 0.7 major root 3, class present")
         check("fails=none" not in rep[0] and "alive=NO" in rep[0],
               "patch: report 1 shows the missing plugin (server failure, not alive)")
         check("units=0 (baseline)" in rep[1] and "alive=yes" in rep[1] and "avgCPU mean ?" not in rep[1],
               "patch: report 2 = baseline, alive, CPU figures present")
     bad = [l for l in lines if "ERROR" in l and "SpecSnap" not in l and "not found" not in l]
     check(not bad, "patch: no other sclang errors", bad[:3])
+
+
+def zc_freq(x):
+    """frequency from positive-going zero crossings (linear interpolation)"""
+    i = np.nonzero((x[:-1] < 0) & (x[1:] >= 0))[0]
+    tc = i + x[i] / (x[i] - x[i + 1])
+    return (len(tc) - 1) * SR / (tc[-1] - tc[0])
 
 
 def delayed(x, d):
@@ -341,14 +366,29 @@ def main():
         pk = int(np.argmax(np.abs(out[:, 0])))
         check(pk == 1000 + 4096, "4096: the impulse at 1000 comes out at 1000 + 4096", pk)
 
-    out, log = render(work, "lowmem", ["-m", "100"])
+    # pitch: L 450 Hz, R 590 Hz (different notes per side, far enough apart to resolve in the shared analysis);
+    # C major (mask 2741) -> A4 440 / D5 587.33; at 2 s root 1 (Db major) -> Bb4 466.16 / D#5 622.25
+    pin = np.stack([0.5 * np.sin(2 * np.pi * 450 * t), 0.5 * np.sin(2 * np.pi * 590 * t)], axis=1).astype(np.float32)
+    write_wav(os.path.join(work, "in_pitch.wav"), pin)
+    out, log = render(work, "pitch", [], "score_pitch.osc", "in_pitch.wav")
+    if out is not None:
+        check(np.isfinite(out).all(), "pitch: no NaN/inf")
+        for c, want1, want2 in ((0, 440.0, 466.164), (1, 587.330, 622.254)):
+            f1 = zc_freq(out[int(0.6 * SR):int(1.95 * SR), c])
+            f2 = zc_freq(out[int(2.0 * SR) + 4096 + 2400:int(3.9 * SR), c])
+            c1, c2 = 1200 * np.log2(f1 / want1), 1200 * np.log2(f2 / want2)
+            check(abs(c1) < 1, "pitch ch%d: C major: %d -> %.2f Hz (cents)" % (c, 450 + 140 * c, want1), "%.3f" % c1)
+            check(abs(c2) < 1, "pitch ch%d: n_set root 1 (Db major) -> %.2f Hz (cents)" % (c, want2), "%.3f" % c2)
+
+    # 4096 needs ~350 KB of real-time memory, 2048 ~175 KB: a 260 KB pool fits only the 2048 unit
+    out, log = render(work, "lowmem", ["-m", "260"])
     if out is not None:
         m = min(out.shape[0], n)
         check("SpecSnap: out of real-time memory" in log, "lowmem: the 4096 unit reports the failed RTAlloc")
         e = max(np.abs(out[:m, c] - inp[:m, c]).max() for c in range(2))
         check(e == 0, "lowmem: the 4096 unit passes its input through (no delay)", "%.2g" % e)
         e2 = max(np.abs(out[:m, 2 + c] - delayed(inp[:m, c], 2048)).max() for c in range(2))
-        check(e2 < 1e-5, "lowmem: the 2048 unit (74 KB) still runs", "%.2g" % e2)
+        check(e2 < 1e-5, "lowmem: the 2048 unit (175 KB) still runs", "%.2g" % e2)
 
     patch_test(work)
     cmd_test(work)

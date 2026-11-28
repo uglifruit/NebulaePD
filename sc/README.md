@@ -12,7 +12,7 @@ Then press a lit button. Expect about 5–10 s of silence while SuperCollider st
 | `05_sc_pattern` | Generative sequencer: lead, bell, bass, hat on Euclidean patterns in a scale | Nothing (its own tempo), or a 16th clock into Reset |
 | `06_sc_follow` | Listens to a melody and plays a harmony in its key, held or arpeggiated | A melody patched in |
 | `07_sc_mosaic` | Rebuilds the input from matching pieces of a stick file (concatenative) | Audio in, and recordings on the stick |
-| `10_sc_snapcheck` | Hardware check of our SpecSnap UGen (not an instrument): input → spectral engine → output, Record writes a CPU report to `snapcheck.txt` (docs/SC_SNAP.md). Needs the `sc_runtime.tgz` from `firmware/dist/stage_snapcheck/` | Audio patched in |
+| `10_sc_snapcheck` | Hardware check of our SpecSnap UGen (not an instrument): the input snapped to a scale (Window = strength, Start = scale, Pitch = root), Record writes a CPU report to `snapcheck.txt` (docs/SC_SNAP.md). Needs the `sc_runtime.tgz` from `firmware/dist/stage_snapcheck/` | Audio patched in |
 | `31-simple` | Technobear's example: a saw drone. **Loud: turn the output down first** | Nothing |
 
 Each control's CV jack adds to its knob, as on every Nebulae instrument. Pitch follows 1 V/oct, and a Pitch click
