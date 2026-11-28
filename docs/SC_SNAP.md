@@ -217,7 +217,7 @@ Source = low latency (FFT 2048), File held = bypass. Then "carry on without me".
 **Decided while the owner was away:**
 | Decision | Why / alternatives |
 |---|---|
-| The 12 scales: chromatic, major, minor, dorian, major pent, minor pent, whole tone, major / minor chord, sus4, 7th, fifths | as offered in the walk-through |
+| The scales (13 since 2026-11-28: the owner added harmonic minor, after minor): chromatic, major, minor, harmonic minor, dorian, major pent, minor pent, whole tone, major / minor chord, sus4, 7th, fifths | as offered in the walk-through |
 | Mode rotation keeps the root and rotates the step pattern (C major -> C dorian ...) | "same notes, another home note" (as the question was worded) changes nothing for a quantiser |
 | Speed: a mode every 0.025 from the nearer click, both ways; each click = mode 1 | the encoder is accelerated (0.001 x steps^3 per poll, `ui.py`), not detented |
 | Start: 12 zones, hysteresis 0.1 zone past the current zone's edges | the first rule stuck at noon (a zone edge); the test caught it |

@@ -11,7 +11,7 @@ SpecSnap UGen does the work: it needs the `sc_runtime.tgz` on the stick that car
 ```
             [ speed ]            speed   = MODE (each click
  start                  size               = the scale)
-                                 start   = SCALE (12)
+                                 start   = SCALE (13)
  density    [ pitch ]  overlap   size    = GLIDE
                                  density = SNAP amount
        blend     window          overlap = TRANSIENTS pass
@@ -28,7 +28,7 @@ SpecSnap UGen does the work: it needs the `sc_runtime.tgz` on the stick that car
 ## Controls
 | Control | Does |
 |---|---|
-| **Start** | The scale or chord, twelve zones: chromatic, major, minor, dorian, major pentatonic, minor pentatonic, whole tone, major chord, minor chord, sus4, 7th, fifths |
+| **Start** | The scale or chord, thirteen zones: chromatic, major, minor, harmonic minor, dorian, major pentatonic, minor pentatonic, whole tone, major chord, minor chord, sus4, 7th, fifths |
 | **Pitch** + 1 V/oct | The root: the click = C, one semitone per step. A sequencer into V/oct changes the key or the chord live |
 | **Density** | Snap amount: anticlockwise = none (the input as it is); clockwise = every partial exactly on its note; in between, each is pulled part of the way |
 | **Size** | Glide: how fast a note slides to its target when the target changes. Anticlockwise = at once (a hard step); clockwise = up to 2 s (a slow bend) |

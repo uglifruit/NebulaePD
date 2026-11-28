@@ -3,8 +3,8 @@
 scale or chord; drums and noise pass as they are (docs/SC_SNAP.md, guide docs/manual/19b_sc_snap.md). Our own
 SpecSnap UGen: needs the sc_runtime.tgz that carries it.
 
-  Start           scale: chromatic, major, minor, dorian, major pent, minor pent, whole tone, major chord,
-                  minor chord, sus4, 7th, fifths (12 zones)
+  Start           scale: chromatic, major, minor, harmonic minor, dorian, major pent, minor pent, whole tone,
+                  major chord, minor chord, sus4, 7th, fifths (13 zones, one per entry of ~snapScales)
   Pitch + V/oct   root (click = C, a semitone per step)
   Density         snap strength: none -> every partial on its note
   Size            glide: how fast a note slides to its target (CCW = at once .. 2 s)
@@ -27,6 +27,7 @@ synth settings to change; with ~nrtTest set, only the functions and SynthDefs ar
 	["chromatic", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]],
 	["major", [0, 2, 4, 5, 7, 9, 11]],
 	["minor", [0, 2, 3, 5, 7, 8, 10]],
+	["harmonic minor", [0, 2, 3, 5, 7, 8, 11]],
 	["dorian", [0, 2, 3, 5, 7, 9, 10]],
 	["major pent", [0, 2, 4, 7, 9]],
 	["minor pent", [0, 3, 5, 7, 10]],
@@ -43,10 +44,10 @@ synth settings to change; with ~nrtTest set, only the functions and SynthDefs ar
 	var d = degs[k % degs.size];
 	~snapMaskOf.(degs.collect { |x| (x - d) % 12 })
 };
-// Start -> scale index: 12 zones; the current zone holds until the knob is 0.1 zone past either of its edges
-// (CV jitter at an edge can't flicker between two scales)
+// Start -> scale index: one zone per scale; the current zone holds until the knob is 0.1 zone past either of its
+// edges (CV jitter at an edge can't flicker between two scales)
 ~snapZone = { |v, cur|
-	var x = (v.clip(0, 1) * 12).clip(0, 11.999);
+	var n = ~snapScales.size, x = (v.clip(0, 1) * n).clip(0, n - 0.001);
 	if(x < (cur - 0.1) or: { x > (cur + 1.1) }, { x.floor.asInteger }, { cur })
 };
 // Speed -> mode offset: zones of 0.025 counted from the nearer click (0.625 or 0.375), either way

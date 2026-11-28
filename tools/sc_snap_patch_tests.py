@@ -38,15 +38,16 @@ LOGIC = r"""(
 };
 ~has = { |changes, key, val| var i = changes.indexOf(key); i.notNil and: { val.isNil or: { changes[i + 1] == val } } };
 
-~t.(~snapScales.size == 12, "12 scales on Start", ~snapScales.size);
+~t.(~snapScales.size == 13, "13 scales on Start", ~snapScales.size);
+~t.(~snapScales[3][0] == "harmonic minor" and: { ~snapMaskOf.(~snapScales[3][1]) == 2477 }, "harmonic minor = 0 2 3 5 7 8 11 (2477)", ~snapMaskOf.(~snapScales[3][1]));
 ~t.(~snapMaskOf.(~snapScales[1][1]) == 2741, "major = mask 2741", ~snapMaskOf.(~snapScales[1][1]));
-~t.(~snapMaskOf.(~snapScales[7][1]) == 145, "major chord = 145", ~snapMaskOf.(~snapScales[7][1]));
+~t.(~snapMaskOf.(~snapScales[8][1]) == 145, "major chord = 145", ~snapMaskOf.(~snapScales[8][1]));
 ~t.(~snapRotate.(~snapScales[1][1], 1) == 1709, "major, mode 2 = C dorian (1709)", ~snapRotate.(~snapScales[1][1], 1));
 ~t.(~snapRotate.(~snapScales[1][1], 7) == 2741, "major, mode 8 = major again", ~snapRotate.(~snapScales[1][1], 7));
 ~t.(~snapRotate.(~snapScales[1][1], -1) == ~snapMaskOf.([0, 1, 3, 5, 6, 8, 10]), "major, mode -1 = C locrian", ~snapRotate.(~snapScales[1][1], -1));
-~t.(~snapRotate.(~snapScales[7][1], 1) == ~snapMaskOf.([0, 3, 8]), "major chord, mode 2 = 0 3 8", ~snapRotate.(~snapScales[7][1], 1));
-~t.([0, 0.5, 0.999, 1].collect { |v| ~snapZone.(v, 3) } == [0, 6, 11, 11], "Start zones 0 / noon / CW", [0, 0.5, 0.999, 1].collect { |v| ~snapZone.(v, 3) });
-~t.(~snapZone.(6.05 / 12, 5) == 5 and: { ~snapZone.(6.3 / 12, 5) == 6 }, "Start hysteresis at a zone edge", [~snapZone.(6.05 / 12, 5), ~snapZone.(6.3 / 12, 5)]);
+~t.(~snapRotate.(~snapScales[8][1], 1) == ~snapMaskOf.([0, 3, 8]), "major chord, mode 2 = 0 3 8", ~snapRotate.(~snapScales[8][1], 1));
+~t.([0, 0.5, 0.999, 1].collect { |v| ~snapZone.(v, 3) } == [0, 6, 12, 12], "Start zones 0 / noon / CW", [0, 0.5, 0.999, 1].collect { |v| ~snapZone.(v, 3) });
+~t.(~snapZone.(6.05 / 13, 5) == 5 and: { ~snapZone.(6.3 / 13, 5) == 6 }, "Start hysteresis at a zone edge", [~snapZone.(6.05 / 13, 5), ~snapZone.(6.3 / 13, 5)]);
 ~t.([0.625, 0.65, 0.6, 0.375, 0.4, 1.0, 0.0].collect(~snapModeOf) == [0, 1, -1, 0, 1, 15, -15], "Speed modes: each click = 0, 0.025 a step", [0.625, 0.65, 0.6, 0.375, 0.4, 1.0, 0.0].collect(~snapModeOf));
 ~t.([0.6, 0.6 + (1/60), 0.6 - (1/60), 0.8, 0.6 + (7/60)].collect(~snapRootOf) == [0, 1, 11, 0, 7], "root from V/oct (click = C)", [0.6, 0.6 + (1/60), 0.6 - (1/60), 0.8, 0.6 + (7/60)].collect(~snapRootOf));
 ~t.(~snapGlideOf.(0) == 0 and: { (~snapGlideOf.(1) - 2).abs < 1e-6 } and: { ~snapGlideOf.(0.5) > 0.05 }, "glide: CCW at once, CW 2 s", [~snapGlideOf.(0), ~snapGlideOf.(0.5), ~snapGlideOf.(1)]);
@@ -66,8 +67,10 @@ LOGIC = r"""(
 ~c = ~snapHandle.(\speed, 0.65, 24);
 ~t.(~has.(~c, \mask, 1709), "Speed one zone right: major -> dorian", ~c);
 ~snapHandle.(\speed, 0.625, 24);
-~c = ~snapHandle.(\start, 7.5 / 12, 24);
-~t.(~has.(~c, \mask, 145), "Start zone 8 = major chord", ~c);
+~c = ~snapHandle.(\start, 3.5 / 13, 24);
+~t.(~has.(~c, \mask, 2477), "Start zone 4 = harmonic minor", ~c);
+~c = ~snapHandle.(\start, 8.5 / 13, 24);
+~t.(~has.(~c, \mask, 145), "Start zone 9 = major chord", ~c);
 ~c = ~snapHandle.(\record, 1, 25);
 ~t.(~has.(~c, \harmonic, 0), "Record = raw (harmonic lock off)", ~c);
 ~c = ~snapHandle.(\freeze, 1, 25);
@@ -89,7 +92,7 @@ LOGIC = r"""(
 
 // the performance score: what the running patch would send, from its own ~snapHandle
 ~snapReset.value;
-[[\start, 1.5 / 12], [\pitch, 0.6], [\density, 1], [\size, 0], [\window, 0], [\overlap, 0.5], [\blend, 1],
+[[\start, 1.5 / 13], [\pitch, 0.6], [\density, 1], [\size, 0], [\window, 0], [\overlap, 0.5], [\blend, 1],
 	[\speed, 0.625]].do { |p| ~snapHandle.(p[0], p[1], 0) };
 ~defs = ~snapDefs.value;
 ~nset = { |t, node, changes| var set = [];
@@ -157,7 +160,7 @@ def live_test(work):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         check(wait_for("10_sc_snap running", 60), "live: the patch boots on the PC")
-        for name, v in [("start", 9.5 / 12), ("pitch", 0.6 + 4 / 60.0), ("density", 0.8), ("size", 0.5),
+        for name, v in [("start", 10.5 / 13), ("pitch", 0.6 + 4 / 60.0), ("density", 0.8), ("size", 0.5),
                         ("window", 0.4), ("overlap", 0.6), ("blend", 0.9), ("speed", 0.65), ("record", 1),
                         ("freeze", 1), ("source", 1), ("filestate", 1), ("filestate", 0), ("reset", 1),
                         ("reset", 0)]:
@@ -177,7 +180,7 @@ def live_test(work):
     # (OSC floats are float32: 0.9 arrives as 0.89999997...)
     want = ["mask, 161", "root, 4", "strength, 0.8", "transients, 0.6", "mix, 0.8999", "harmonic, 0", "freeze, 1",
             "bypass, 0"]
-    # Start zone 10 = sus4 (161); Speed one zone right rotates it: 0 5 7 -> 0 2 7 (133)
+    # Start zone 11 = sus4 (161); Speed one zone right rotates it: 0 5 7 -> 0 2 7 (133)
     want[0] = "mask, 133"
     missing = [w for w in want if w not in state]
     check(not missing, "live: the state after the controls (sus4 mode 2, root E, raw, held, ...)", missing)
