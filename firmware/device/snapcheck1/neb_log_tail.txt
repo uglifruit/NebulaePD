@@ -1,0 +1,15 @@
+Sat, 11 Jun 2022 22: 34:28 +0000 --- VERSION, v2_1_2_uf2_3
+Sat, 11 Jun 2022 22: 34:28 +0000 --- VERSION_DATE, 4/24/2019
+CPU temp=21.9'C
+GPU temp=21.9'C
+               total        used        free      shared  buff/cache   available
+Mem:           3.8Gi        62Mi       3.6Gi       0.0Ki        90Mi       3.7Gi
+Swap:             0B          0B          0B
+uf2: SuperCollider runtime installed (10ce5de09a51)
+Sat, 11 Jun 2022 22: 42:37 +0000 --- VERSION, v2_1_2_uf2_3
+Sat, 11 Jun 2022 22: 42:37 +0000 --- VERSION_DATE, 4/24/2019
+CPU temp=39.4'C
+GPU temp=39.4'C
+               total        used        free      shared  buff/cache   available
+Mem:           3.8Gi       326Mi       3.3Gi       0.0Ki       205Mi       3.4Gi
+Swap:             0B          0B          0B

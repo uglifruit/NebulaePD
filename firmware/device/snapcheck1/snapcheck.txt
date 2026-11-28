@@ -1,0 +1,1 @@
+snapcheck t=34s fft=2048 units=7 snap=0.27 minor-pent root 6 trans 0.91 | avgCPU mean 21.5 max 31.9 | peakCPU max 32.0 | alive=yes out -59.0/-59.0 dB | class=yes | fails=none

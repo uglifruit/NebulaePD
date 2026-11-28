@@ -176,6 +176,13 @@ units, Freeze = FFT 2048, Source = baseline (no SpecSnap), Record = write a repo
    warble, roughness and how bass behaves. Then drums or a mix with drums: Overlap CCW (hits smear) vs CW (hits
    stay sharp; held notes still snap).
 5. Bring back `snapcheck.txt`, and say how it sounded.
+**Hardware run 1 (2026-11-28, `firmware/device/snapcheck1/`):** the runtime installed ("uf2: SuperCollider runtime
+installed (10ce5de09a51)"), the patch ran, no failures. One report line: FFT 2048, 7 units (the 6 silent ones with
+transients 1, the audible one at transients 0.91, minor pentatonic, root 6), **avgCPU mean 21.5 % (max 31.9),
+peakCPU max 32 %**: about 3 % average, 4.5 % peak per unit. But the output was at -59 dB, so the input was nearly
+silent: the FFTs and HPSS medians cost the same on any input, the peak work grows with dense material (on the PC,
+noise costs ~1.5x silence). Not yet measured: FFT 4096, a real input, how it sounds.
+
 Revert: copy back `firmware/dist/stage_uf2/2_install/sc_runtime.tgz` (sha256 3ae3a8a8…, the runtime without SpecSnap).
 
 ## Plan (from the 2026-11-28 walk-through)
