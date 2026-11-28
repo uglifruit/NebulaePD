@@ -561,6 +561,149 @@ static void test_robust(int n) {
     }
 }
 
+static Params snapT(int mask, float transients, float strength = 1) {
+    Params p = snap(mask, 0, strength);
+    p.transients = transients;
+    return p;
+}
+
+// step 3: the percussive share bypasses the shifter
+static void test_hpss(int n) {
+    char what[110];
+    const int frames = (int)(SR * 3);
+    const int clicks[] = {(int)(SR * 0.75), (int)(SR * 1.25), (int)(SR * 1.75), (int)(SR * 2.25)};
+    {
+        // strength 0 with transients 1: both parts unshifted, so still the delayed input
+        Run r(frames);
+        Rng rng(4);
+        for (int t = 0; t < frames; ++t) { r.inL[t] = 0.3f * rng.next(); r.inR[t] = 0.3f * rng.next(); }
+        sine(r.inL, frames, 450, 0.3f);
+        for (int c = 0; c < 4; ++c) r.inL[clicks[c]] += 0.9f;
+        Change c = {0, snapT(4095, 1, 0)};
+        render(n, r, 64, 1, 1, &c, 1);
+        double e = max_err_delayed(r.outL, r.inL, frames, n);
+        snprintf(what, sizeof what, "hpss %d: transients 1, strength 0 = input delayed", n);
+        check(e < 1e-5, what, e);
+    }
+    double smear[2], peakc[2];
+    for (int tr = 0; tr < 2; ++tr) {
+        Run s(frames), o(frames);
+        sine(s.inL, frames, 450, 0.3f); sine(s.inR, frames, 450, 0.3f);
+        memcpy(o.inL, s.inL, frames * 4); memcpy(o.inR, s.inR, frames * 4);
+        for (int c = 0; c < 4; ++c) { o.inL[clicks[c]] += 1.f; o.inR[clicks[c]] += 1.f; }
+        Change c = {0, snapT(4095, tr ? 1.f : 0.f)};
+        render(n, s, 64, 1, 1, &c, 1);
+        render(n, o, 64, 1, 1, &c, 1);
+        double in = 0, all = 0, pk = 0;
+        for (int k = 0; k < 4; ++k) {
+            const int at = clicks[k] + n;
+            for (int t = at - n; t < at + n; ++t) {
+                const double d = o.outL[t] - s.outL[t];
+                all += d * d;
+                if (t >= at - 48 && t <= at + 48) in += d * d;
+                if (t == at && fabs(d) > pk) pk = fabs(d);
+            }
+        }
+        smear[tr] = 10 * log10((all - in) / in + 1e-30);
+        peakc[tr] = pk;
+    }
+    snprintf(what, sizeof what, "hpss %d: click smear (energy outside +-1 ms vs inside), transients 0 (dB)", n);
+    check(true, what, smear[0]);
+    snprintf(what, sizeof what, "hpss %d: transients 1: the click stays sharp (dB)", n);
+    check(smear[1] < -20 && smear[1] < smear[0] - 10, what, smear[1]);
+    snprintf(what, sizeof what, "hpss %d: transients 1: the click keeps its height (sample at the click)", n);
+    check(fabs(peakc[1] - 1) < 0.1, what, peakc[1]);
+
+    {
+        // a held tone still snaps with transients up (the bypass is for what is percussive)
+        double lvl, rip;
+        double f = snapped_sine(n, 450, snapT(4095, 1), &lvl, &rip);
+        snprintf(what, sizeof what, "hpss %d: transients 1: a held 450 Hz still snaps to 440 (cents)", n);
+        check(fabs(cents(f, 440)) < 1, what, cents(f, 440));
+        snprintf(what, sizeof what, "hpss %d: transients 1: its level (dB)", n);
+        check(fabs(lvl) < 1, what, lvl);
+    }
+    {
+        // a note after silence: the causal median first hears it as percussive (no history), so its first frames
+        // pass at their own pitch, then it snaps; how long, and that it does by 250 ms
+        Run r(frames);
+        const int on = (int)SR;
+        for (int t = on; t < frames; ++t) r.inL[t] = r.inR[t] = 0.4f * (float)sin(2 * M_PI * 450 * (t - on) / SR);
+        Change c = {0, snapT(4095, 1)};
+        render(n, r, 64, 1, 1, &c, 1);
+        int snapped_at = -1;
+        for (int t = on + n; t + 960 < frames; t += 240) {
+            double f = zc_freq(r.outL, t, t + 960);
+            if (snapped_at < 0 && fabs(cents(f, 440)) < 5) snapped_at = t;
+            if (snapped_at >= 0 && fabs(cents(f, 440)) >= 5) snapped_at = -1;     // must stay
+        }
+        double ms = snapped_at < 0 ? 1e9 : 1000.0 * (snapped_at - on - n) / SR;
+        snprintf(what, sizeof what, "hpss %d: transients 1: a new note snaps after (ms, natural pitch before)", n);
+        check(ms < 250, what, ms);
+        Change c0 = {0, snapT(4095, 0)};
+        render(n, r, 64, 1, 1, &c0, 1);
+        snapped_at = -1;
+        for (int t = on + n; t + 960 < frames; t += 240) {
+            double f = zc_freq(r.outL, t, t + 960);
+            if (snapped_at < 0 && fabs(cents(f, 440)) < 5) snapped_at = t;
+            if (snapped_at >= 0 && fabs(cents(f, 440)) >= 5) snapped_at = -1;
+        }
+        ms = snapped_at < 0 ? 1e9 : 1000.0 * (snapped_at - on - n) / SR;
+        snprintf(what, sizeof what, "hpss %d: transients 0: the same note snaps after (ms)", n);
+        check(ms < 100, what, ms);
+    }
+    {
+        // the masks themselves: a steady tone frame vs a click frame
+        void* mem = malloc(specsnap::Engine::bytes(n));
+        specsnap::Engine e;
+        e.init(mem, specsnap::shared_for(n));
+        e.set_params(snapT(4095, 1));
+        Run r(frames);
+        sine(r.inL, frames, 450, 0.3f); sine(r.inR, frames, 450, 0.3f);
+        const int ck = (int)(SR * 1.5);
+        r.inL[ck] += 1.f; r.inR[ck] += 1.f;
+        const int kb = (int)(450.0 * n / SR + 0.5);
+        double tone = -1, clickmean = -1;
+        for (int i = 0; i + 64 <= frames; i += 64) {
+            e.process(r.inL + i, r.inR + i, r.outL + i, r.outR + i, 64, 1, 1);
+            if (tone < 0 && i >= (int)SR && (i + 64) % (n / 4) == 0) tone = e.bypass()[kb];
+            // the first hop whose frame has the click near its middle
+            if (clickmean < 0 && i + 64 > ck + n / 2 && (i + 64) % (n / 4) == 0) {
+                double s = 0;
+                int cnt = 0;
+                for (int k = n / 16; k < n / 2; ++k) { if (abs(k - kb) > 4) { s += e.bypass()[k]; ++cnt; } }
+                clickmean = s / cnt;
+            }
+        }
+        free(mem);
+        snprintf(what, sizeof what, "hpss %d: mask: a held tone's bin is not bypassed (share)", n);
+        check(tone >= 0 && tone < 0.05, what, tone);
+        snprintf(what, sizeof what, "hpss %d: mask: a click frame is bypassed across the spectrum (mean share)", n);
+        check(clickmean > 0.8, what, clickmean);
+    }
+    {
+        Run r(frames), q(frames);
+        Rng rng(8);
+        for (int t = 0; t < frames; ++t) { r.inL[t] = 0.5f * rng.next(); r.inR[t] = 0.2f * rng.next(); }
+        sine(r.inL, frames, 330, 0.3f);
+        for (int c = 0; c < 4; ++c) r.inR[clicks[c]] = 1.f;
+        memcpy(q.inL, r.inL, frames * 4); memcpy(q.inR, r.inR, frames * 4);
+        Change c = {0, snapT(2741, 0.7f)};
+        render(n, r, 64, 1, 1, &c, 1);
+        render(n, q, 0, 1, 1, &c, 1);
+        bool fin = true;
+        for (int t = 0; t < frames; ++t) fin = fin && isfinite(r.outL[t]) && isfinite(r.outR[t]);
+        snprintf(what, sizeof what, "hpss %d: noise + tone + clicks: finite; random blocks = 64 (bitwise)", n);
+        check(fin && memcmp(q.outL, r.outL, frames * 4) == 0 && memcmp(q.outR, r.outR, frames * 4) == 0, what, 0);
+        Run z(frames);
+        render(n, z, 64, 1, 1, &c, 1);
+        double m = 0;
+        for (int t = 0; t < frames; ++t) m += fabs(z.outL[t]) + fabs(z.outR[t]);
+        snprintf(what, sizeof what, "hpss %d: silence in = silence out", n);
+        check(m == 0, what, m);
+    }
+}
+
 // a rough cost per hop (both channels): native = this PC, under qemu meaningless (CPU is measured on the module)
 static void bench(int n) {
     const int frames = (int)(SR * 4);
@@ -572,12 +715,14 @@ static void bench(int n) {
             if (kind == 0) { r.inL[t] = 0.5f * rng.next(); r.inR[t] = 0.5f * rng.next(); }
         }
         if (kind == 1) for (int h = 1; h <= 20; ++h) { sine(r.inL, frames, 110.0 * h, 0.3f / h); sine(r.inR, frames, 110.0 * h, 0.3f / h); }
-        Change c = {0, snap(2741)};
-        clock_t t0 = clock();
-        render(n, r, 64, 1, 1, &c, 1);
-        double us = 1e6 * (clock() - t0) / CLOCKS_PER_SEC / (frames / (n / 4.0));
-        printf("info bench %d %-14s %.1f us per hop (budget at 48 kHz: %.0f us per hop for 100%% of a core)\n", n,
-               names[kind], us, 1e6 * n / 4 / SR);
+        for (int tr = 0; tr < 2; ++tr) {
+            Change c = {0, snapT(2741, tr ? 1.f : 0.f)};
+            clock_t t0 = clock();
+            render(n, r, 64, 1, 1, &c, 1);
+            double us = 1e6 * (clock() - t0) / CLOCKS_PER_SEC / (frames / (n / 4.0));
+            printf("info bench %d %-14s transients %d: %.1f us per hop (budget at 48 kHz: %.0f us per hop = a core)\n",
+                   n, names[kind], tr, us, 1e6 * n / 4 / SR);
+        }
     }
 }
 
@@ -602,6 +747,11 @@ int main(int argc, char** argv) {
         test_hysteresis(n);
         test_glide(n);
         test_robust(n);
+        test_hpss(n);
+    }
+    for (int i = 0; i < ns; ++i) {
+        const int n = specsnap::kSizes[i];
+        printf("info memory %d: %u bytes per unit (RTAlloc)\n", n, (unsigned)specsnap::Engine::bytes(n));
     }
     if (argc > 1 && strcmp(argv[1], "--bench") == 0)
         for (int i = 0; i < ns; ++i) bench(specsnap::kSizes[i]);

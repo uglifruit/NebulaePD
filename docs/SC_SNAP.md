@@ -89,7 +89,34 @@ Known limits:
 - **Stereo-linked analysis can't separate different L and R content closer than ~2 bins** (20-25 Hz at 4096): such
   a pair reads as non-tonal and passes unshifted (fail-safe, not garbled). Found when a test put 450 Hz on L and
   470 Hz on R.
-- Transients still go through the shifter (step 3, `transients`, is not built).
+- Transients go through the shifter unless `transients` is up (step 3, below).
+
+## Step 3: transients bypass the shifter (HPSS, built 2026-11-28)
+`Engine::hpss()`, every hop, on the stereo power sum (Fitzgerald's median filtering, causal):
+- **harmonic** H = each bin's median over the last frames: 7 at 4096 (150 ms), 9 at 2048 (96 ms). Vectorised: an
+  odd-even transposition network four bins at a time (NEON `vminq/vmaxq` on the module; GCC won't vectorise
+  floats on ARMv7 NEON by itself);
+- **percussive** P = the median over neighbouring bins in this frame: 17 at 4096 (199 Hz), 9 at 2048 (211 Hz), a
+  sliding sorted window (one insert + one remove per bin);
+- **bypass share** = `transients` x P / (H + P) (soft mask, p = 2 on magnitudes). The shifted part of each region
+  is scaled by 1 - share; the share is added back unshifted and unrotated, through the same STFT (same latency).
+  `transients` 0 = step 2 exactly. The history is kept every hop, so turning it up acts at once; the medians run
+  only when it is above 0. Masks are shared by L and R.
+
+Measured (core tests; the module's scsynth under qemu gives the same):
+- a single-sample click on a snapped sine: energy smeared away from its +-1 ms = **+4.6 dB at transients 0** (more
+  smeared than kept: the phase rotations spread it over the frame) -> **-28 dB at 1** (4096; 2048: +1.3 -> -22.6);
+  the click keeps its height (0.999);
+- a held tone is not bypassed (its bin's share 2e-5) and still snaps to 0.0002 cent; a click frame: share 1;
+- a note after silence: the causal median first hears it as percussive. At 4096 it snaps after 70 ms either way
+  (the frames filling decide it); at 2048 after 35 ms vs 30 ms without;
+- strength 0 + transients 1 = the delayed input; silence = silence; block-size independence; finite on noise.
+
+Memory per unit: 410 KB (4096), 230 KB (2048) of the 128 MB real-time pool.
+Cost: HPSS adds ~0.2 ms per hop on the PC (scalar fallback there; NEON on the module). The worst case (noise, 4096,
+transients on) is ~0.7 ms per hop on the PC, in one 64-sample block: on the Pi that may approach the 5.3 ms jack
+period. The hardware check's silent units run with transients on, to measure exactly this. If it crackles: spread
+each hop's work over its 16 blocks (+ one hop of latency), or 2048.
 
 Cost on the PC (native, one unit, both channels): 4096 = 0.13 ms per hop on a harmonic tone, 0.46 ms on full-scale
 noise (the most peaks); 2048 = 0.08 / 0.16 ms. That is 0.6-2.1 % of a PC core; the Pi at 1.2 GHz is several times
@@ -108,6 +135,9 @@ python tools/scbundle.py --specsnap        # -> firmware/dist/stage_snapcheck/ (
 - The build is reproducible (same sha256 on rebuild: fixed paths in `~/specsnap/src`, no build id).
 - `wsl` re-parses its command line (quotes are lost): run scripts from files, and set `MSYS_NO_PATHCONV=1` from Git
   Bash so `/mnt/c/...` isn't rewritten.
+
+Results 2026-11-28, step 3: `specsnap_build.sh` 108 core checks (native and NEON under qemu), `sc_snap_tests.py`
+42 checks (adds the clicks render: transients 1 then 0 by `n_set`, through the module's scsynth).
 
 Results 2026-11-28, step 2 (`specsnap_build.sh`: 84 core checks, native and NEON under qemu; `sc_snap_tests.py`:
 38 checks):
@@ -131,7 +161,8 @@ Results 2026-11-28 (step 0/1: the STFT identity):
 ## Hardware check (steps 0-2, staged in `firmware/dist/stage_snapcheck/`, re-staged with step 2)
 Copy `sc_runtime.tgz` (replaces the old one; the first load after it reinstalls the runtime, a few seconds longer)
 and `10_sc_snapcheck.scd` to the stick root. SC bank (right Speed light blue), orange page, **Reset**.
-The check patch's controls (a test panel, not the instrument's): Window = snap strength (CCW none), Start = scale
+The check patch's controls (a test panel, not the instrument's): Window = snap strength (CCW none), Overlap =
+transients (CW = drum hits bypass the shifter), Start = scale
 (chromatic, major, minor, major pent, minor pent), Pitch = root (click = C), Blend = dry/wet, Density = 1..8
 units, Freeze = FFT 2048, Source = baseline (no SpecSnap), Record = write a report line.
 1. Window CCW: the output sounds exactly like the input, ~85 ms late. Turning Blend changes nothing (no phasing).
@@ -139,9 +170,11 @@ units, Freeze = FFT 2048, Source = baseline (no SpecSnap), Record = write a repo
    the SpecSnap class is missing, i.e. the old runtime).
 3. Press Record at: Density CCW (1 unit); noon (5); CW (8); Freeze on (2048) at CCW and CW; Source on (baseline).
    Wait ~10 s after each change before pressing (the CPU window). Listen for crackles at 8 units. (The 7 silent
-   units always snap chromatic at full strength; the line also records the audible unit's settings.)
+   units always snap chromatic at full strength with transients on: the worst case; the line also records the
+   audible unit's settings.)
 4. Listening (Density CCW): Window CW, play something melodic or a chord; try the scales and roots. Listen for
-   warble, roughness, smeared attacks (expected: transients still go through the shifter) and how bass behaves.
+   warble, roughness and how bass behaves. Then drums or a mix with drums: Overlap CCW (hits smear) vs CW (hits
+   stay sharp; held notes still snap).
 5. Bring back `snapcheck.txt`, and say how it sounded.
 Revert: copy back `firmware/dist/stage_uf2/2_install/sc_runtime.tgz` (sha256 3ae3a8a8…, the runtime without SpecSnap).
 
@@ -150,8 +183,8 @@ Revert: copy back `firmware/dist/stage_uf2/2_install/sc_runtime.tgz` (sha256 3ae
 1. STFT engine: identity, latency, NEON = scalar. **Done with step 0.** Still open: spreading a hop's work over
    the blocks inside it (a hop's FFTs all land in one 64-sample block); decide from the hardware CPU figures.
 2. Peak-locked shifting. **Built and tested offline 2026-11-28** (above); awaiting the hardware check with it.
-3. HPSS: causal median soft masks on the sum, the percussive part bypasses the shifter (`transients`). Next, sized
-   by the hardware CPU figures (the medians cost about as much as the peak work).
+3. HPSS: causal median soft masks on the sum, the percussive part bypasses the shifter (`transients`). **Built and
+   tested offline 2026-11-28** (above).
 4. CPU on the device, then formant preservation if there is headroom.
 5. Panel walk-through with the owner, step by step (NEXT_BUILDS §2), then `sc/10_sc_snap.scd`, docs, manual, stick.
 

@@ -35,6 +35,57 @@ const float kTonalLo = 0.1f, kTonalHi = 0.3f;
 const float kTonalSmooth = 0.5f;    // per frame, towards this frame's tau
 const float kShiftHyst = 0.6f;      // a region keeps its integer shift while within this of the exact one
 
+// HPSS (docs/SC_SNAP.md, "Step 3"): causal median filtering of the stereo power sum (Fitzgerald). Harmonic =
+// each bin's median over the last ~150 ms of frames; percussive = the median over ~200 Hz of neighbouring bins in
+// this frame; the bypass share = transients * P / (H + P) (a soft mask: p = 2 on magnitudes)
+const int kMaxMedian = 33;
+inline int median_frames(int n) { return n >= 4096 ? 7 : 9; }    // x hop = 150 / 96 ms at 48 kHz
+inline int median_bins(int n) { return n >= 4096 ? 17 : 9; }     // x bin = 199 / 211 Hz
+
+// four bins at a time for the time median: NEON on the module (GCC won't vectorise floats on ARMv7 NEON without
+// fast-math, which flushes denormals), plain floats elsewhere; both give the same values (min/max are exact)
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+}  // namespace
+}  // namespace specsnap
+#include <arm_neon.h>
+namespace specsnap {
+namespace {
+typedef float32x4_t V4;
+inline V4 v4_load(const float* p) { return vld1q_f32(p); }
+inline void v4_store(float* p, V4 v) { vst1q_f32(p, v); }
+inline void v4_ce(V4& a, V4& b) { const V4 lo = vminq_f32(a, b); b = vmaxq_f32(a, b); a = lo; }
+#else
+struct V4 { float x[4]; };
+inline V4 v4_load(const float* p) { V4 v; for (int i = 0; i < 4; ++i) v.x[i] = p[i]; return v; }
+inline void v4_store(float* p, const V4& v) { for (int i = 0; i < 4; ++i) p[i] = v.x[i]; }
+inline void v4_ce(V4& a, V4& b) {
+    for (int i = 0; i < 4; ++i) {
+        const float lo = a.x[i] < b.x[i] ? a.x[i] : b.x[i], hi = a.x[i] < b.x[i] ? b.x[i] : a.x[i];
+        a.x[i] = lo;
+        b.x[i] = hi;
+    }
+}
+#endif
+
+// the median of len (odd, <= 15) vectors, lane by lane: odd-even transposition sort, branchless
+inline V4 v4_median(V4* a, int len) {
+    for (int pass = 0; pass < len; ++pass)
+        for (int i = pass & 1; i + 1 < len; i += 2)
+            v4_ce(a[i], a[i + 1]);
+    return a[len / 2];
+}
+
+// median of v[0..len) (len <= kMaxMedian, odd): insertion sort of a copy
+inline float median_small(float* v, int len) {
+    for (int i = 1; i < len; ++i) {
+        const float x = v[i];
+        int j = i - 1;
+        while (j >= 0 && v[j] > x) { v[j + 1] = v[j]; --j; }
+        v[j + 1] = x;
+    }
+    return v[len / 2];
+}
+
 float* align_up(void* p) {
     uintptr_t u = (reinterpret_cast<uintptr_t>(p) + kAlign - 1) & ~(uintptr_t)(kAlign - 1);
     return reinterpret_cast<float*>(u);
@@ -109,8 +160,10 @@ const Shared* shared_for(int n) {
 
 size_t Engine::bytes(int n) {
     const size_t peaks = n / 4;
+    const size_t bins = n / 2 + 1;
     return kAlign + kArrays * padded(n, sizeof(float)) + padded(peaks, sizeof(Peak)) +
-           2 * padded(peaks, sizeof(Track));
+           2 * padded(peaks, sizeof(Track)) + median_frames(n) * padded(bins, sizeof(float)) +
+           padded(bins, sizeof(float));
 }
 
 void Engine::init(void* block, const Shared* sh) {
@@ -141,6 +194,15 @@ void Engine::init(void* block, const Shared* sh) {
     p += padded(maxpk_, sizeof(Track));
     trn_ = reinterpret_cast<Track*>(p);
     p += padded(maxpk_, sizeof(Track));
+    hT_ = median_frames(n_);
+    hF_ = median_bins(n_);
+    hK_ = (int)(padded(n_ / 2 + 1, sizeof(float)) / sizeof(float));
+    hpos_ = 0;
+    hon_ = false;
+    hist_ = reinterpret_cast<float*>(p);
+    p += hT_ * padded(n_ / 2 + 1, sizeof(float));
+    byp_ = reinterpret_cast<float*>(p);
+    p += padded(n_ / 2 + 1, sizeof(float));
     memset(start, 0, p - start);
 }
 
@@ -215,6 +277,7 @@ void Engine::analyse() {
         pow_[k] = pw;
         if (pw > maxp) maxp = pw;
     }
+    hpss();
     const float a = kAbsFloor * n_ / 4;
     float thr = maxp * kRelFloor;
     if (thr < a * a) thr = a * a;
@@ -375,6 +438,46 @@ void Engine::analyse() {
     ntr_ = np;
 }
 
+void Engine::hpss() {
+    const int half = n_ / 2;
+    // the history is kept every hop, so turning transients up works at once
+    memcpy(hist_ + hpos_ * hK_, pow_, sizeof(float) * (half + 1));
+    hpos_ = (hpos_ + 1) % hT_;
+    const float t = p_.transients < 0 ? 0.f : (p_.transients > 1 ? 1.f : p_.transients);
+    hon_ = t > 0.f;
+    if (!hon_)
+        return;
+    // harmonic: each bin's median over the last hT_ frames, four bins at a time, into buf_ (free during analysis;
+    // the history rows are padded to 16 floats, so the last group reads padding, never past the block)
+    V4 col[15];
+    for (int k0 = 0; k0 <= half; k0 += 4) {
+        for (int f = 0; f < hT_; ++f) col[f] = v4_load(hist_ + f * hK_ + k0);
+        v4_store(buf_ + k0, v4_median(col, hT_));
+    }
+    // percussive: a sliding sorted window of hF_ bins (edges repeat the end bins), one insert + one remove per bin
+    const int r = hF_ / 2;
+    float win[kMaxMedian];
+    for (int i = -r; i <= r; ++i) win[i + r] = pow_[i < 0 ? 0 : (i > half ? half : i)];
+    median_small(win, hF_);         // sorts win
+    for (int k = 0; k <= half; ++k) {
+        if (k > 0) {
+            const int out_i = k - 1 - r, in_i = k + r;
+            const float old = pow_[out_i < 0 ? 0 : out_i];
+            const float nw = pow_[in_i > half ? half : in_i];
+            int j = 0;
+            while (j < hF_ - 1 && win[j] != old) ++j;      // remove old (present: it was inserted)
+            for (; j < hF_ - 1; ++j) win[j] = win[j + 1];
+            j = hF_ - 2;
+            while (j >= 0 && win[j] > nw) { win[j + 1] = win[j]; --j; }
+            win[j + 1] = nw;
+        }
+        const float pc = win[r];
+        const float h = buf_[k];
+        const float sum = h + pc;
+        byp_[k] = sum > 1e-30f ? t * pc / sum : 0.f;
+    }
+}
+
 void Engine::synthesise(const float* spec, float* out) const {
     const int half = n_ / 2;
     if (npk_ == 0) {
@@ -382,6 +485,7 @@ void Engine::synthesise(const float* spec, float* out) const {
         return;
     }
     memset(out, 0, sizeof(float) * n_);
+    // the shifted part: each region, less its percussive share
     for (int i = 0; i < npk_; ++i) {
         const Peak& q = pk_[i];
         const float rc = q.rc, rs = q.rs;
@@ -391,11 +495,25 @@ void Engine::synthesise(const float* spec, float* out) const {
         for (int k = lo; k <= hi; ++k) {
             float re, im;
             get_bin(spec, k, half, re, im);
+            if (hon_) {
+                const float g = 1.f - byp_[k];
+                re *= g;
+                im *= g;
+            }
             const float yr = re * rc - im * rs, yi = re * rs + im * rc;
             const int k2 = k + q.shift;
             if (k2 == 0) out[0] += yr;
             else if (k2 == half) out[1] += yr;
             else { out[2 * k2] += yr; out[2 * k2 + 1] += yi; }
+        }
+    }
+    // the percussive share bypasses the shifter: in place, unrotated
+    if (hon_) {
+        out[0] += byp_[0] * spec[0];
+        out[1] += byp_[half] * spec[1];
+        for (int k = 1; k < half; ++k) {
+            out[2 * k] += byp_[k] * spec[2 * k];
+            out[2 * k + 1] += byp_[k] * spec[2 * k + 1];
         }
     }
 }

@@ -5,6 +5,7 @@ to snapcheck.txt on the stick.
 
   Audio in    through SpecSnap, about 85 ms late (FFT 4096) or 43 ms (2048)
   Window      snap strength: CCW = none (it should sound exactly like the input), CW = every partial on its note
+  Overlap     transients: CCW = everything through the shifter, CW = drum hits / clicks bypass it (stay sharp)
   Start       scale: chromatic, major, minor, major pentatonic, minor pentatonic (CCW -> CW, five zones)
   Pitch       root (V/oct; the click = C, one semitone per step)
   Blend       dry / wet. Both are delayed the same: with Window CCW, turning it changes nothing (no phasing)
@@ -28,6 +29,7 @@ synth is alive (its output level), and any server failure messages.
 ~snapOff = false;
 ~snapMix = 1;
 ~snapStrength = 0;
+~snapTrans = 0;
 ~snapScale = 0;
 ~snapRoot = 0;
 ~snapMasks = [4095, 2741, 1453, 661, 1193];    // chromatic, major, minor, major pent, minor pent
@@ -64,15 +66,16 @@ synth is alive (its output level), and any server failure messages.
 
 ~snapDefs = {
 	[2048, 4096].do { |n|
-		SynthDef(("snapMain" ++ n).asSymbol, { |mix = 1, mask = 4095, root = 0, strength = 0|
+		SynthDef(("snapMain" ++ n).asSymbol, { |mix = 1, mask = 4095, root = 0, strength = 0, transients = 0|
 			var in = SoundIn.ar([0, 1]);
-			var sig = ~snapCls.ar(in[0], in[1], mask, root, strength.lag(0.05), 0, mix.lag(0.05), n);
+			var sig = ~snapCls.ar(in[0], in[1], mask, root, strength.lag(0.05), transients.lag(0.05), mix.lag(0.05),
+				n);
 			SendReply.kr(Impulse.kr(2), '/snapalive', [Amplitude.kr(sig[0], 0.01, 0.5), Amplitude.kr(sig[1], 0.01, 0.5)]);
 			Out.ar(0, sig);
 		}).add;
 		SynthDef(("snapLoad" ++ n).asSymbol, { |bus|
 			var in = SoundIn.ar([0, 1]);
-			Out.ar(bus, ~snapCls.ar(in[0], in[1], 4095, 0, 1, 0, 1, n));
+			Out.ar(bus, ~snapCls.ar(in[0], in[1], 4095, 0, 1, 1, 1, n));     // the worst case: HPSS on too
 		}).add;
 	};
 	SynthDef(\snapBypass, {
@@ -97,7 +100,7 @@ synth is alive (its output level), and any server failure messages.
 	if(~snapMain.notNil, { ~snapMain.free });
 	~snapMain = if(~snapOff, { Synth(\snapBypass) }, {
 		Synth(("snapMain" ++ ~snapFft).asSymbol, [\mix, ~snapMix, \mask, ~snapMasks[~snapScale],
-			\root, ~snapRoot, \strength, ~snapStrength])
+			\root, ~snapRoot, \strength, ~snapStrength, \transients, ~snapTrans])
 	});
 	~snapSetLoads.value;
 	~snapCpu = List[];      // the 10 s window starts again
@@ -107,11 +110,11 @@ synth is alive (its output level), and any server failure messages.
 ~snapReport = {
 	var now = Main.elapsedTime, avg = ~snapCpu.collect(_[0]), pk = ~snapCpu.collect(_[1]);
 	// (format: every % is a value; CPU figures are percent of the audio period)
-	var line = "snapcheck t=%s fft=% units=% snap=% % root % | avgCPU mean % max % | peakCPU max % | alive=% out %/% dB | class=% | fails=%".format(
+	var line = "snapcheck t=%s fft=% units=% snap=% % root % trans % | avgCPU mean % max % | peakCPU max % | alive=% out %/% dB | class=% | fails=%".format(
 		(now - ~snapStart).round(1).asInteger,
 		~snapFft,
 		if(~snapOff, "0 (baseline)", ~snapCount),
-		~snapStrength.round(0.01), ~snapScaleNames[~snapScale], ~snapRoot,
+		~snapStrength.round(0.01), ~snapScaleNames[~snapScale], ~snapRoot, ~snapTrans.round(0.01),
 		if(avg.size > 0, { avg.mean.round(0.1) }, "?"),
 		if(avg.size > 0, { avg.maxItem.round(0.1) }, "?"),
 		if(pk.size > 0, { pk.maxItem.round(0.1) }, "?"),
@@ -160,6 +163,10 @@ s.waitForBoot({
 		~snapMix = msg[1].clip(0, 1);
 		if(~snapOff.not and: { ~snapMain.notNil }, { ~snapMain.set(\mix, ~snapMix) });
 	}, '/neb/blend', recvPort: 3000);
+	OSCdef(\snap_overlap, { |msg|
+		~snapTrans = msg[1].clip(0, 1);
+		if(~snapOff.not and: { ~snapMain.notNil }, { ~snapMain.set(\transients, ~snapTrans) });
+	}, '/neb/overlap', recvPort: 3000);
 	OSCdef(\snap_window, { |msg|
 		~snapStrength = msg[1].clip(0, 1);
 		if(~snapOff.not and: { ~snapMain.notNil }, { ~snapMain.set(\strength, ~snapStrength) });

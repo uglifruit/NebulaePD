@@ -11,7 +11,8 @@ Needs (docs/SC_SNAP.md, "Test bench"):
 Renders:
   main    4096 (mix 1, then 0 at 2 s) on outs 0-1 and 2048 on outs 2-3: wet = input delayed n, dry bit-exact;
   pitch   a different sine per side through SpecSnap with C major, then root 1 by n_set: their notes (1 cent);
-  lowmem  -m 260 KB: the 4096 unit can't get its memory and passes through (no delay), the 2048 unit still runs.
+  clicks  sine + clicks vs the sine alone, transients 1 then 0 (n_set): the clicks stay sharp, then smear;
+  lowmem  -m 330 KB: the 4096 unit can't get its memory and passes through (no delay), the 2048 unit still runs.
 Then sc/10_sc_snapcheck.scd (the hardware check patch) runs live on the PC, driven by OSC as the firmware sends it.
 """
 import os
@@ -95,6 +96,20 @@ var score = Score([
 	[2.0, [\n_set, 1000, \mix, 0]],
 	[%(seconds)s, [\c_set, 0, 0]]
 ]);
+// clicks: the same SpecSnap on sine + clicks (in 0-1 -> out 0-1) and on the sine alone (in 2-3 -> out 2-3)
+var mkc = { |name, inb, outb|
+	SynthDef(name, { |tr = 1|
+		var in = In.ar(NumOutputBuses.ir + inb, 2);
+		Out.ar(outb, SpecSnap.ar(in[0], in[1], 4095, 0, 1, tr));
+	})
+};
+var dc1 = mkc.(\snapClicks, 0, 0), dc2 = mkc.(\snapClicksRef, 2, 2);
+var clicks = Score([
+	[0.0, [\d_recv, dc1.asBytes], [\d_recv, dc2.asBytes],
+		[\s_new, \snapClicks, 1000, 0, 0], [\s_new, \snapClicksRef, 1001, 0, 0]],
+	[2.0, [\n_set, 1000, \tr, 0], [\n_set, 1001, \tr, 0]],
+	[%(seconds)s, [\c_set, 0, 0]]
+]);
 var pitch = Score([
 	[0.0, [\d_recv, dp.asBytes], [\s_new, \snapPitch, 1000, 0, 0]],
 	[2.0, [\n_set, 1000, \root, 1]],
@@ -102,6 +117,7 @@ var pitch = Score([
 ]);
 score.writeOSCFile(dir ++ "/score.osc");
 pitch.writeOSCFile(dir ++ "/score_pitch.osc");
+clicks.writeOSCFile(dir ++ "/score_clicks.osc");
 ("SNAP SCORE OK " ++ SpecSnap.latency(4096)).postln;
 0.exit;
 )
@@ -134,7 +150,7 @@ def make_score(work):
     return ok
 
 
-def render(work, name, extra, score="score.osc", inp="in.wav"):
+def render(work, name, extra, score="score.osc", inp="in.wav", inputs=2):
     plugdir = os.path.join(work, "plugins")
     os.makedirs(plugdir, exist_ok=True)
     with open(PLUGIN, "rb") as a, open(os.path.join(plugdir, "SpecSnap.so"), "wb") as b:
@@ -146,7 +162,7 @@ def render(work, name, extra, score="score.osc", inp="in.wav"):
     cmd = ["wsl", "-u", "andy", "--", "qemu-arm-static", "-L", WSL_HOME + "/armroot",
            "-E", "LD_LIBRARY_PATH=" + bundle, bundle + "/scsynth",
            "-N", wsl_path(os.path.join(work, score)), wsl_path(os.path.join(work, inp)), wsl_path(out),
-           str(SR), "WAV", "float", "-i", "2", "-o", "4", "-z", "64",
+           str(SR), "WAV", "float", "-i", str(inputs), "-o", "4", "-z", "64",
            "-U", WSL_HOME + "/sc_linkcheck/plugins:" + wsl_path(plugdir)] + extra
     r = subprocess.run(cmd, capture_output=True, timeout=600)
     log = (r.stdout + r.stderr).decode("utf-8", "replace").replace("\0", "")
@@ -278,6 +294,7 @@ def patch_test(work):
         send("density", 1.0)
         check(wait_for("SNAPCHECK units=8", 5), "patch: Density CW = 8 units")
         send("window", 0.7)
+        send("overlap", 0.4)
         send("start", 0.3)
         send("pitch", 0.65)
         check(wait_for("SNAPCHECK scale=major", 5) and wait_for("SNAPCHECK root=3", 5),
@@ -308,8 +325,8 @@ def patch_test(work):
     check(len(rep) == 2, "patch: two presses = two report lines (the load value is ignored)", len(rep))
     if len(rep) == 2:
         check("units=8" in rep[0] and "fft=4096" in rep[0] and "class=yes" in rep[0]
-              and "snap=0.7 major root 3" in rep[0],
-              "patch: report 1 = fft 4096, 8 units, snap 0.7 major root 3, class present")
+              and "snap=0.7 major root 3 trans 0.4" in rep[0],
+              "patch: report 1 = fft 4096, 8 units, snap 0.7 major root 3, transients 0.4, class present")
         check("fails=none" not in rep[0] and "alive=NO" in rep[0],
               "patch: report 1 shows the missing plugin (server failure, not alive)")
         check("units=0 (baseline)" in rep[1] and "alive=yes" in rep[1] and "avgCPU mean ?" not in rep[1],
@@ -380,15 +397,37 @@ def main():
             check(abs(c1) < 1, "pitch ch%d: C major: %d -> %.2f Hz (cents)" % (c, 450 + 140 * c, want1), "%.3f" % c1)
             check(abs(c2) < 1, "pitch ch%d: n_set root 1 (Db major) -> %.2f Hz (cents)" % (c, want2), "%.3f" % c2)
 
-    # 4096 needs ~350 KB of real-time memory, 2048 ~175 KB: a 260 KB pool fits only the 2048 unit
-    out, log = render(work, "lowmem", ["-m", "260"])
+    # clicks: transients 1 for the first 2 s, then 0 (n_set): how much of each click is smeared away from it
+    sine = 0.3 * np.sin(2 * np.pi * 450 * t)
+    cl = sine.copy()
+    click_at = [int(SR * x) for x in (0.75, 1.25, 2.75, 3.25)]
+    for c in click_at:
+        cl[c] += 1.0
+    cin = np.stack([cl, cl, sine, sine], axis=1).astype(np.float32)
+    write_wav(os.path.join(work, "in_clicks.wav"), cin)
+    out, log = render(work, "clicks", [], "score_clicks.osc", "in_clicks.wav", inputs=4)
+    if out is not None:
+        d = out[:, 0].astype(np.float64) - out[:, 2]
+        smear = []
+        for c in click_at:
+            a = c + 4096
+            seg = d[a - 4096:a + 4096]
+            inside = np.sum(d[a - 48:a + 49] ** 2)
+            smear.append(10 * np.log10((np.sum(seg ** 2) - inside) / inside))
+        on, off = max(smear[:2]), min(smear[2:])
+        check(on < -20, "clicks: transients 1: each click stays sharp (smear, dB)", "%.1f" % on)
+        check(off > on + 10, "clicks: n_set transients 0: the clicks smear again (dB)", "%.1f" % off)
+        check(abs(d[click_at[0] + 4096] - 1) < 0.1, "clicks: the click keeps its height", "%.3f" % d[click_at[0] + 4096])
+
+    # 4096 needs 410 KB of real-time memory, 2048 230 KB (test_core prints them): a 330 KB pool fits only 2048
+    out, log = render(work, "lowmem", ["-m", "330"])
     if out is not None:
         m = min(out.shape[0], n)
         check("SpecSnap: out of real-time memory" in log, "lowmem: the 4096 unit reports the failed RTAlloc")
         e = max(np.abs(out[:m, c] - inp[:m, c]).max() for c in range(2))
         check(e == 0, "lowmem: the 4096 unit passes its input through (no delay)", "%.2g" % e)
         e2 = max(np.abs(out[:m, 2 + c] - delayed(inp[:m, c], 2048)).max() for c in range(2))
-        check(e2 < 1e-5, "lowmem: the 2048 unit (175 KB) still runs", "%.2g" % e2)
+        check(e2 < 1e-5, "lowmem: the 2048 unit (230 KB) still runs", "%.2g" % e2)
 
     patch_test(work)
     cmd_test(work)

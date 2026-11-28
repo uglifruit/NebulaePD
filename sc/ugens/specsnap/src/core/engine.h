@@ -40,7 +40,7 @@ struct Params {
     float strength;     // 0..1: the share of the distance to the note each peak moves (in semitones)
     float glide;        // seconds: how fast a peak's correction follows a change (0 = at once)
     bool harmonic;      // a partial on a harmonic of a lower peak moves with it (instead of its own snap)
-    float transients;   // reserved (step 3: the percussive part bypasses the shifter)
+    float transients;   // 0..1: the share of the percussive part (HPSS) that bypasses the shifter
     float sr;           // sample rate
     Params() : mask(4095), root(0), strength(0), glide(0), harmonic(true), transients(0), sr(48000) {}
 };
@@ -73,6 +73,9 @@ public:
     void set_params(const Params& p) { p_ = p; }    // applies from the next hop
     int peaks() const { return npk_; }              // last frame's peak count (tests)
     const Peak* peak_list() const { return pk_; }
+    const float* bypass() const { return byp_; }    // last frame's percussive bypass share per bin (tests)
+    int hpss_frames() const { return hT_; }
+    int hpss_bins() const { return hF_; }
 
     // in/out may alias (scsynth reuses wire buffers): each sample's inputs are read before its outputs are written.
     // mix runs linearly from mix0 to mix1 across the block (0 = dry, 1 = wet).
@@ -81,6 +84,7 @@ public:
 private:
     void hop();
     void analyse();
+    void hpss();
     void synthesise(const float* spec, float* out) const;
 
     const Shared* sh_;
@@ -100,6 +104,11 @@ private:
     Peak* pk_;
     Track* tr_;
     Track* trn_;                                // the tracks being written (swapped with tr_ each hop)
+    // HPSS (step 3): the last hT_ frames' power (a ring, rows of hK_ floats), the bypass share per bin
+    float* hist_;
+    float* byp_;
+    int hT_, hF_, hK_, hpos_;
+    bool hon_;                                  // this frame has a bypass (transients > 0)
 };
 
 }  // namespace specsnap

@@ -6,7 +6,7 @@
 // (fixed when the synth starts). Latency: SpecSnap.latency(fftSize) samples, wet and dry alike.
 // glide: seconds a peak takes to follow a change of its target (0 = at once); harmonic 1 = partials on a harmonic
 // of a lower peak move with it (keeps notes harmonic), 0 = every peak snaps on its own.
-// transients is not used yet (step 3).
+// transients 0..1: the share of the percussive part (causal median HPSS) that bypasses the shifter, unshifted.
 SpecSnap : MultiOutUGen {
 	*ar { |inL, inR, mask = 4095, root = 0, strength = 1, transients = 0, mix = 1, fftSize = 4096, glide = 0,
 		harmonic = 1|
