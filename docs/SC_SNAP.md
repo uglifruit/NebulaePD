@@ -199,8 +199,9 @@ transients 0.45):**
   burst, not the average: 8 units at 4096 = ~13 ms of work in one period (clicky at a 64 % average), 8 at 2048 = ~5
   ms (clean at 38 %). The check patch also starts all its units in the same block, so their hops line up.
 - Run 2b (owner): the sweep "could hear steps clearly" (snapping works on the module); "when swapping back to 4096
-  crackle was pronounced". Density at the time unknown (asked): at CW that is the 8-unit burst above; at CCW (one
-  unit) the hop work must be spread over its blocks.
+  crackle was pronounced" - with **Density CW (8 units)**: the 8-unit burst above. One unit at 4096 was clean (run
+  2, line 1). **Decision: no hop-work spreading**; the instrument runs one unit. Revisit only if it shares the
+  module with something heavy.
 - Real material costs ~1.5x the near-silent run 1 (4.7 vs 3.1 % per unit at 2048), as the PC predicted.
 - The owner heard no effect on the drum loop ("sounded like passthru"): as designed, unpitched content is left
   alone (tonality gate) and the percussive share bypasses. Tonal material is needed to hear it.
