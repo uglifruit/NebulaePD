@@ -52,6 +52,7 @@ higher, **Freeze** = much higher. All four flash once when it picks up.
 | **topo kits** | Pd | Topo playing your sample kits (after Grids, through topo) |
 | **shift** | Pd | A frequency shifter in a feedback delay |
 | **partials** | Pd | An additive drone organ |
+| **bounce** | Pd | Bouncing-ball echoes of the input |
 | **Durm** | Pd | Eli Pechman's four-voice drum machine |
 | **Plasma Membrane** | Pd | Eli Pechman's phase-modulation voice |
 | **ReconetC!** | Pd | Radek Rudnicki's generative dual sample slicer |
