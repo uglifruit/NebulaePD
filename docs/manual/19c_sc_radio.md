@@ -9,7 +9,9 @@ anything you hear can be recorded into a new one.
 
 **Stations:** put WAV, AIFF or FLAC files in a folder called `radio` on the stick (needs firmware uf2_4). Until
 uf2_4 is installed, files in the stick's root named `radio_…` are used instead. Up to 16 stations, sorted by name.
-Each plays its first 3 minutes, looping (less when there are many: 20 minutes in all).
+Each plays its first 10 minutes, looping (less when there are many). **MP3 doesn't work** (the module can't decode
+it): convert long recordings first with `python tools/radio_prep.py` on the PC, which makes 10-minute mono WAV
+excerpts.
 
 ## Panel map
 ```

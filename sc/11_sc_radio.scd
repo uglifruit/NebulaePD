@@ -33,7 +33,9 @@ again (the dial glides back to the knob's place).
 ~neb.nrec = 4;                             // recorded stations
 ~neb.nmax = 1 + ~neb.nfiles + ~neb.nrec;   // slot 0 = live input, then the files, then the recordings
 ~neb.recSeconds = 60;
-~neb.budget = 1200;                        // seconds of stereo audio held for all file stations together
+~neb.maxSeconds = 600;                     // each file station plays at most its first 10 minutes
+~neb.budget = 1200 * 48000 * 2;            // samples held for all file stations together (20 min of 48 kHz stereo,
+                                           // about 460 MB as floats): mono files and lower rates get longer
 ~neb.controls = [\speed, \pitch, \start, \size, \density, \overlap, \window, \blend, \freeze,
 	\start_alt, \size_alt, \density_alt, \overlap_alt, \window_alt, \blend_alt];
 
@@ -154,10 +156,9 @@ again (the dial glides back to the knob's place).
 
 if(~nrtTest.isNil, {
 	s.waitForBoot({
-		var files, secs, t0;
+		var files, t0;
 		~neb.allDefs.do(_.add);
 		files = ~radioFindFiles.(~radioDir ? "/home/alarm/radio", ~radioAudioDir ? "/home/alarm/audio");
-		secs = min(180, ~neb.budget / files.size.max(1));
 		~nslots = 1 + files.size + ~neb.nrec;
 		~recBase = 1 + files.size;
 		~occ = 0 ! ~neb.nmax;
@@ -291,7 +292,8 @@ if(~nrtTest.isNil, {
 			var sf = SoundFile.openRead(path), ch, nf, b, slot = i + 1;
 			if(sf.notNil, {
 				ch = sf.numChannels;
-				nf = sf.numFrames.min((secs * sf.sampleRate).asInteger);
+				nf = sf.numFrames.min((~neb.maxSeconds * sf.sampleRate).asInteger)
+					.min((~neb.budget / files.size.max(1) / ch.min(2)).asInteger);
 				sf.close;
 				b = if(ch > 2, { Buffer.readChannel(s, path, 0, nf, [0, 1]) }, { Buffer.read(s, path, 0, nf) });
 				s.sync;

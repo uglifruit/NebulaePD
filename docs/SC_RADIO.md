@@ -22,7 +22,7 @@ MIT). Guide: `docs/manual/19c_sc_radio.md`. Patch: `sc/11_sc_radio.scd`.
 | 1 | **Alt layer:** Start = dial drift, Size = crackle, Density = speaker (line → small transistor speaker), Overlap = fading speed, Window = interference whistles, Blend = room. Each one's 0 is its "off", because the firmware resets every alt value to 0 on a load | other mappings; alt buttons are unused |
 | 2 | **Pitch is varispeed** (playback rate, pitch and speed together), not a pitch shift. Clean, and each station's clock simply runs faster or slower. The live input isn't changed | a granular pitch shift (time stays real, sounds worse) |
 | 3 | **Fixed slots:** live input first (far left), then the files in name order, then four recording slots (far right), evenly spaced. Nothing moves when Source or Record changes what's on the dial; empty slots are static | re-spacing the dial when stations come and go |
-| 4 | **Stations in RAM:** each file's first 180 s, or less so that all files together fit in 1200 s of stereo (about 460 MB). Up to 16 files. They load one at a time after the patch starts, each joining the dial when it's ready | disk streaming (DiskIn, only the nearest two playing, virtual clocks): more code, a cue delay at each jump |
+| 4 | **Stations in RAM:** each file's first 600 s (180 s until 2026-11-29, when the owner's stations turned out to be hour-long films), or less so that all files together fit in 115.2 M samples (20 min of 48 kHz stereo, about 460 MB): mono and lower-rate files get longer. Up to 16 files. They load one at a time after the patch starts, each joining the dial when it's ready | disk streaming (DiskIn, only the nearest two playing, virtual clocks): more code, a cue delay at each jump |
 | 5 | **Each station starts at a random place** and loops, so they aren't all at their beginnings | all from the start |
 | 6 | **A slow AGC on every station** (0.4 s attack, 3 s release, at most ×4), as a receiver has, so files of any level sit together | none (loud files dominate) |
 | 7 | **Tuning response:** a station's level falls as a Gaussian of the distance from it (σ = 0.28 of the spacing): −9 dB a third of the way off, −27 dB halfway. A strong, well-tuned station quiets the static (by up to 92 %) | sharper/wider tuning |
@@ -63,3 +63,11 @@ subfolder of `/home/alarm/audio`, so nothing that scans the audio folder sees it
 - Found on the way: `~cur.size` on an Event returns its entry count, not the Size value (the same trap as
   `~neb.synth`); use `~cur[\size]`. And a `tanh` drive can undo a fade: the off-tune distortion kept a station
   nearly at full level until it was made to follow the input level.
+
+## The owner's stations (2026-11-29)
+The owner filled `radio/` with five MP3 films (about an hour each, mono, 22.05/44.1 kHz). The module's libsndfile is
+1.1.0 without its MP3 decoder (no mpg123 or lame installed; checked in `firmware/device/inventory_*.txt`), and
+stickfolders/Radio take only WAV, AIFF and FLAC, so MP3 can't be used. The owner chose 10-minute excerpts:
+`tools/radio_prep.py` (miniaudio on the PC) makes a mono 16-bit 22.05 kHz WAV of 600 s from 10 min in, with 50 ms
+fades; 26.5 MB each. The MP3s were moved off the stick to `firmware/dist/radio_mp3/` (not committed), the WAVs are in
+`firmware/dist/radio_wav/` and on the stick. All five load in the patch at 600 s (0.4 s on the PC).
