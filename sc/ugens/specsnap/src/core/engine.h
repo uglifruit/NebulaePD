@@ -45,9 +45,20 @@ struct Params {
     float tune;         // cents: reference offset (A4 = 440 * 2^(tune/1200))
     bool freeze;        // spectral hold: the output spectrum is captured and rings on (crossfaded)
     float sr;           // sample rate
+    // analysis constants (not UGen inputs; tests and tools/sc_snap_material.py vary them)
+    float lock_cents;   // harmonic lock: how close to h * f0 a partial must be
+    int lock_harm;      // harmonic lock: the highest h
+    float tonal_lo;     // tonality: full weight below this disagreement (bins) ...
+    float tonal_hi;     // ... none above this
+    float stab_bins;    // stability: a track holds its frequency within max(stab_bins, stab_rel * omega) ...
+    float stab_rel;
+    int stab_frames;    // ... for this many frames before it gets the whole move (0 = no stability weight)
+    float fund_tw;      // harmonic lock: the tonality a peak needs to be a fundamental
+    bool lock_raise;    // harmonic lock: a locked partial takes its fundamental's tonality if higher
     Params()
         : mask(4095), root(0), strength(0), glide(0), harmonic(true), transients(0), split(0), tune(0),
-          freeze(false), sr(48000) {}
+          freeze(false), sr(48000), lock_cents(15), lock_harm(8), tonal_lo(0.3f), tonal_hi(0.8f),
+          stab_bins(0.5f), stab_rel(0.02f), stab_frames(0), fund_tw(0.9f), lock_raise(true) {}
 };
 
 struct Peak {           // this frame's peaks, ascending
@@ -55,6 +66,7 @@ struct Peak {           // this frame's peaks, ascending
     float power;
     float tau;          // this frame's tonality 0..1 (phase and magnitude estimates agree)
     float tw;           // tonality weight, smoothed over the track: how much of the move it gets
+    float sw;           // stability weight 0..1 (rises while the track holds its frequency, falls when not)
     float d;            // correction in semitones before strength (glided)
     float theta;        // accumulated phase rotation of this partial's region
     float rc, rs;       // cos/sin theta
@@ -65,7 +77,7 @@ struct Peak {           // this frame's peaks, ascending
 };
 
 struct Track {          // the previous frame's peaks, for continuity
-    float omega, d, theta, tw;
+    float omega, d, theta, tw, sw;
     int note, shift, age;
 };
 

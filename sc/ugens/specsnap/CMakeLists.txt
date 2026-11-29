@@ -48,3 +48,8 @@ if(SPECSNAP_TESTS)
   add_executable(test_core tests/test_core.cpp)
   target_link_libraries(test_core PRIVATE specsnap_core m)
 endif()
+
+if(SPECSNAP_TESTS)
+  add_executable(snapfile tests/snapfile.cpp)
+  target_link_libraries(snapfile PRIVATE specsnap_core m)
+endif()

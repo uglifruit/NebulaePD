@@ -108,7 +108,9 @@ synth settings to change; with ~nrtTest set, only the functions and SynthDefs ar
 		SynthDef(("snap" ++ n).asSymbol, { |gate = 1, fadein = 0, mask = 2741, root = 0, strength = 1, glide = 0,
 			split = 0, transients = 0.5, mix = 1, harmonic = 1, tune = 0, freeze = 0, bypass = 0|
 			var in = SoundIn.ar([0, 1]);
-			var env = EnvGen.kr(Env([0, 0, 1, 0], [fadein, 0.03, 0.03], releaseNode: 2), gate, doneAction: 2);
+			// welch = equal-power fades: the two synths of an FFT swap play the same notes with unrelated phases,
+			// so a linear crossfade dipped by an amount that depended on luck
+			var env = EnvGen.kr(Env([0, 0, 1, 0], [fadein, 0.03, 0.03], \welch, releaseNode: 2), gate, doneAction: 2);
 			var m = mix.lag(0.05) * (1 - bypass.lag(0.03));
 			var sig = ~snapCls.ar(in[0], in[1], mask, root, strength.lag(0.05), transients.lag(0.05), m, n, glide,
 				harmonic, split.lag(0.1), tune.lag(0.05), freeze);

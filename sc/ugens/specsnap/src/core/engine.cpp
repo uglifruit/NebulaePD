@@ -23,17 +23,16 @@ const float kRelFloor = 1e-7f;      // a peak's power vs the frame's loudest (-7
 const float kAbsFloor = 1e-5f;      // amplitude of the quietest sine that counts as a peak (-100 dBFS)
 const float kFundFloor = 1e-4f;     // power vs the loudest for a peak to be a harmonic-lock fundamental (-40 dB)
 const int kMaxFund = 48;            // fundamentals considered for the harmonic lock
-const int kMaxHarm = 16;            // highest harmonic number locked
-const float kHarmCents = 30.f;      // how close (cents) a partial must be to h * f0 to lock
 const float kHyst = 0.3f;           // semitones: a peak keeps its note unless another is this much closer
 const int kHystAge = kOverlap;      // ... once its track is this many frames old (onset frames misjudge pitch)
 const float kTrackTol = 0.03f;      // relative frequency window for matching a peak to last frame's
 // tonality: for a sinusoid the phase-advance frequency and the magnitude peak (parabolic) agree; for a noise
 // peak they don't. tau = 1 below kTonalLo bins of disagreement, 0 above kTonalHi. Non-tonal peaks aren't moved:
 // moving noise peaks that don't persist adds overlapping frames incoherently (-3 dB) and only makes it warble
-const float kTonalLo = 0.1f, kTonalHi = 0.3f;
+// (the thresholds and the harmonic-lock window are Params: tonal_lo, tonal_hi, lock_cents, lock_harm)
 const float kTonalSmooth = 0.5f;    // per frame, towards this frame's tau
 const float kShiftHyst = 0.6f;      // a region keeps its integer shift while within this of the exact one
+const float kIdentityShare = 0.2f;  // a region moved by less than this share of its correction passes untouched
 
 // HPSS (docs/SC_SNAP.md, "Step 3"): causal median filtering of the stereo power sum (Fitzgerald). Harmonic =
 // each bin's median over the last ~150 ms of frames; percussive = the median over ~200 Hz of neighbouring bins in
@@ -329,7 +328,8 @@ void Engine::analyse() {
                     if (e > dis) dis = e;
                 }
             }
-            tau = dis <= kTonalLo ? 1.f : (dis >= kTonalHi ? 0.f : (kTonalHi - dis) / (kTonalHi - kTonalLo));
+            const float lo = p_.tonal_lo, hi = p_.tonal_hi > p_.tonal_lo ? p_.tonal_hi : p_.tonal_lo + 1e-3f;
+            tau = dis <= lo ? 1.f : (dis >= hi ? 0.f : (hi - dis) / (hi - lo));
         } else {
             omega = parab;      // an onset (nothing here last frame)
         }
@@ -377,25 +377,48 @@ void Engine::analyse() {
             if (fabsf(tr_[c].omega - q.omega) <= tol && (!t || fabsf(tr_[c].omega - q.omega) < fabsf(t->omega - q.omega)))
                 t = &tr_[c];
 
-        q.age = t ? t->age + 1 : 0;
+        // stability: a real partial holds its frequency from frame to frame; a noise peak wanders. The age only
+        // counts frames in which the track held (within max(stab_bins, stab_rel * omega): room for vibrato)
+        // The weight sw only rises once the track has held for stab_frames frames in a row (in dense noise some
+        // earlier peak is often within the window by chance, ~27 % of frames, but rarely twice running), then by
+        // half per frame; it falls by a third per frame when not held, so a real partial survives a glitch.
+        {
+            const float tol2 = p_.stab_bins > p_.stab_rel * q.omega ? p_.stab_bins : p_.stab_rel * q.omega;
+            const bool held = t && fabsf(q.omega - t->omega) <= tol2;
+            q.age = held ? t->age + 1 : 0;
+            if (p_.stab_frames <= 0) {
+                q.sw = 1.f;
+            } else {
+                const float prev = t ? t->sw : 0.f;
+                const float w = q.age >= p_.stab_frames ? prev + 0.5f : prev - 0.34f;
+                q.sw = w < 0.f ? 0.f : (w > 1.f ? 1.f : w);
+            }
+        }
         q.tw = t ? t->tw + (q.tau - t->tw) * kTonalSmooth : q.tau;
 
         bool locked = false;
         if (p_.harmonic) {
+            // the best-matching fundamental, not the loudest: in a mix E4 is E3's 2nd harmonic (0 c) and the
+            // bass C2's 5th (-14 c); the louder bass won, and E4 kept the bass's correction (stayed on E under a
+            // change to minor). Score = the cents error plus 2 c per harmonic number (lower h wins a near tie)
             int best = -1;
+            float bestScore = 1e9f;
             for (int u = 0; u < nfund; ++u) {
                 const Peak& g = pk_[fund[u]];
                 const float h = q.omega / g.omega;
                 const int hr = (int)floorf(h + 0.5f);
-                if (hr < 2 || hr > kMaxHarm) continue;
-                if (fabsf(1200.f * log2f(h / hr)) > kHarmCents) continue;
-                if (best < 0 || g.power > pk_[best].power) best = fund[u];
+                if (hr < 2 || hr > p_.lock_harm) continue;
+                const float err = fabsf(1200.f * log2f(h / hr));
+                if (err > p_.lock_cents) continue;
+                const float sc = err + 2.f * hr;
+                if (sc < bestScore) { bestScore = sc; best = fund[u]; }
             }
             if (best >= 0) {
                 q.d = pk_[best].d;
                 q.note = kNoNote;
                 // a harmonic of a tonal fundamental is real even if a neighbour blurs its own estimate
-                if (pk_[best].tw > q.tw) q.tw = pk_[best].tw;
+                if (p_.lock_raise && pk_[best].tw > q.tw) q.tw = pk_[best].tw;
+                if (pk_[best].sw > q.sw) q.sw = pk_[best].sw;   // and stable with it (vibrato on high harmonics)
                 locked = true;
             }
         }
@@ -418,7 +441,7 @@ void Engine::analyse() {
             q.d = (t && alpha < 1.f) ? t->d + (target - t->d) * alpha : target;
             q.note = note;
             // only tonal peaks are fundamentals: in noise nearly every peak sits near a harmonic of another
-            if (nfund < kMaxFund && q.power >= maxp * kFundFloor && q.tw >= 0.5f) fund[nfund++] = i;
+            if (nfund < kMaxFund && q.power >= maxp * kFundFloor && q.tw >= p_.fund_tw) fund[nfund++] = i;
         }
 
         // the move: exact frequency through the phase rotation, the bins by a whole number (kept while it is
@@ -426,14 +449,24 @@ void Engine::analyse() {
         // frequency jumps a bin: the rotation is corrected by pi per bin, which lines the new frame up with the
         // older ones at its centre (n/2 into the frame; measured best of 0..1.25 pi, docs/SC_SNAP.md), else the
         // overlap-add slips phase by up to pi, heard as a blip during glides
-        const float ratio = exp2f(strength * q.tw * q.d / 12.f);
-        const float delta = q.omega * (ratio - 1.f);        // bins
-        int shift = (int)floorf(delta + 0.5f);
-        if (t && fabsf(delta - t->shift) <= kShiftHyst) shift = t->shift;
-        q.shift = shift;
-        float theta = (t ? t->theta : 0.f) + adv * delta;
-        if (t && shift != t->shift) theta -= kPi * (float)(shift - t->shift);
-        q.theta = princarg(theta);
+        // The share of the move = tonality x stability (strength scales it after). Below kIdentityShare the
+        // region passes as an exact identity: no shift, no rotation. A region that is barely moved but rotated
+        // by a phase inherited from whatever track it matched adds up out of phase with its neighbouring frames:
+        // that, not the moves, cost white noise 1-3 dB (and 1.6 dB more mixed with the transient bypass)
+        const float share = q.tw * q.sw;
+        if (share < kIdentityShare) {
+            q.shift = 0;
+            q.theta = 0.f;
+        } else {
+            const float ratio = exp2f(strength * share * q.d / 12.f);
+            const float delta = q.omega * (ratio - 1.f);        // bins
+            int shift = (int)floorf(delta + 0.5f);
+            if (t && fabsf(delta - t->shift) <= kShiftHyst) shift = t->shift;
+            q.shift = shift;
+            float theta = (t ? t->theta : 0.f) + adv * delta;
+            if (t && shift != t->shift) theta -= kPi * (float)(shift - t->shift);
+            q.theta = princarg(theta);
+        }
         q.rc = cosf(q.theta);
         q.rs = sinf(q.theta);
 
@@ -445,6 +478,7 @@ void Engine::analyse() {
         nt.note = q.note;
         nt.shift = q.shift;
         nt.age = q.age;
+        nt.sw = q.sw;
     }
     Track* tmp = tr_;
     tr_ = trn_;

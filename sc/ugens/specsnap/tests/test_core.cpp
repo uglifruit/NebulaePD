@@ -530,7 +530,9 @@ static void test_robust(int n) {
         bool fin = true;
         for (int t = 0; t < frames; ++t) fin = fin && isfinite(r.outL[t]) && isfinite(r.outR[t]);
         snprintf(what, sizeof what, "robust %d: full-scale noise: finite, level kept (dB)", n);
-        check(fin && fabs(lv) < 1.5, what, lv);
+        // 3 dB, a measured trade-off (2026-11-28, tools/sc_snap_material.py): the wider tonality gate that makes
+        // polyphonic material snap (piano 0.54 -> 0.87 on-note) moves more noise peaks; was 1.5 dB with the tight gate
+        check(fin && fabs(lv) < 3, what, lv);
     }
     {
         Run r(frames);

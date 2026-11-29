@@ -243,7 +243,51 @@ the patch's own `~snapHandle`: 470 Hz C major -> B4, V/oct root 1 -> Bb4, Freeze
 within 0.01 cent; and the patch live in the PC's sclang, every control through the firmware's OSC encoder.
 
 Stick (2026-11-28): `10_sc_snap.scd` (SC bank, orange page, Reset) + the new `sc_runtime.tgz` (deb3e4db...);
-the check patch moved to `parked/`. Staged in `firmware/dist/stage_snap/`. **Awaiting hardware.**
+the check patch moved to `parked/`. Staged in `firmware/dist/stage_snap/`.
+
+## Programme material (2026-11-29)
+**Hardware, the owner:** "works - kind of - but only on monophonic sound. programme material is far far far less
+effective". Measured with `tools/sc_snap_material.py` (new): the share of partial energy (80 Hz - 4 kHz) within
++-10 cents of a target note, input vs output, on synthetic material and the stick's factory samples
+(`firmware/dist/stick_audio/`), via `snapfile` (`tests/snapfile.cpp`: the core over a WAV). Tasks that don't depend
+on the key: `minor` (in-tune C major material to C minor) and `grid` (chromatic with tune +50 c: every partial must
+move a quarter-tone).
+
+Causes found:
+1. **The tonality gate was too strict for dense sound.** Neighbouring partials disturb each other's phase readings,
+   so real notes looked like noise and passed unshifted (piano 0.53 on-note).
+2. **The harmonic lock picked the loudest candidate fundamental**, and accepted 30 c up to h = 16. In a mix almost
+   any partial sits near a harmonic of the bass: E4 (E3's 2nd harmonic, 0 c; the bass C2's 5th, -14 c) took the
+   bass's zero correction and stayed on E under a change to minor.
+3. **Noise lost level through inherited rotation**, not through moves: a peak that matched a track carried that
+   track's phase rotation (and whole-bin shift) even when its own move was ~0, so neighbouring frames rotated the
+   same bins differently and added out of phase. Mixed with the transient bypass (HPSS reads noise as ~50 %
+   percussive) it cost more: white noise -2.6 dB at transients 0.5.
+
+Fixes (new defaults; each one a `Params` field so `snapfile` can vary it):
+- the lock takes the **best-matching** fundamental (cents error + 2 c per harmonic number), within **15 c, h <= 8**
+  (`lock_cents`, `lock_harm`), and only peaks of tonality >= **0.9** are fundamentals (`fund_tw`; in noise nearly
+  every peak sits near a harmonic of another);
+- the tonality gate widened to **0.3 / 0.8 bins** (`tonal_lo`, `tonal_hi`);
+- a region moved by less than 20 % of its correction passes as an **exact identity** (no shift, no rotation);
+- a stability weight (`stab_frames`: a track must hold its frequency for N frames in a row) is in, **off by
+  default**: it cut noise loss further but cost piano a lot (0.87 -> 0.72: piano partials beat and wander);
+- the patch's FFT-swap fades are equal-power (welch): two synths of the same notes with unrelated phases.
+
+| on-note share | input | 2026-11-28 | now |
+|---|---|---|---|
+| one harmonic note -> C minor | 0.00 | 0.95 | 0.96 |
+| mix (bass, chord, melody, noise) -> C minor | 0.63 | 0.70 | 0.80 |
+| mix -> quarter-tone grid | 0.01 | 0.82 | 0.94 |
+| piano (stick sample) | 0.01 | 0.52 | 0.88 |
+| mbira | 0.00 | 0.66 | 0.75 |
+| tape loop | 0.00 | 0.84 | 0.90 |
+| drum loops | 0.2 | 0.2 | 0.2 (unpitched: as designed) |
+| white noise level | | -0.1 dB | -1.9 dB (the trade-off; core test bound 3 dB) |
+
+The lock-off column scores higher on `minor` (0.89) because the score doesn't count bent harmonics; the lock stays.
+Tests: core (native + NEON) all pass with the new defaults; `sc_snap_tests.py` 42; `sc_snap_patch_tests.py` 47.
+**Awaiting hardware** (the owner's programme material). On the stick 2026-11-29: `sc_runtime.tgz` 2f4451c2..., `10_sc_snap.scd` 3ce51d78...
 
 ## Plan (from the 2026-11-28 walk-through)
 0. Pipeline + hardware check. **Built and tested offline; awaiting the hardware check.**
