@@ -90,6 +90,7 @@ higher, **Freeze** = much higher. All four flash once when it picks up.
 | **sc_space** | SuperCollider | Diffuse delays into a long reverb |
 | **sc_swarm** | SuperCollider | A drone of drifting oscillators |
 | **sc_snap** | SuperCollider | Pulls any sound onto a scale or chord (needs the new `sc_runtime.tgz`) |
+| **sc_radio** | SuperCollider | A radio whose stations are your files (a `radio` folder on the stick; firmware uf2_4) |
 | **999_fw_backup** | Csound | Utility: firmware backup and inventory (parked in `parked/`, see Utilities) |
 
 ## Also on the stick
@@ -97,6 +98,7 @@ These are files the firmware or the instruments need:
 - `sc_runtime.tgz` (SuperCollider);
 - `csound_plugins/` (Pearls);
 - `bt_keyboard/` (the storyteller);
+- `radio/` (sc_radio's stations: any WAV, AIFF or FLAC files);
 - `neb_fwbackup/` (the firmware backup: **keep it**, the revert to stock uses it);
 - the `.wav` and `.flac` sounds (the loopers, Realms and ReconetC play them);
 - the community instruments' own manuals (`avalon.pdf`, `mars_affects.pdf`, `realms.pdf` and others).

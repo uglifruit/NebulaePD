@@ -28,10 +28,11 @@ import scengine  # noqa: E402
 import bootguard  # noqa: E402
 import csplugins  # noqa: E402
 import pickupguide  # noqa: E402
+import stickfolders  # noqa: E402
 
 CHANGED = ["check_calibration", "control", "controlhandler", "filehandler", "fileloader", "nebulae", "pdsender", "ui",
            "instrpager", "nebopts", "ufmigrate", "scsender", "scengine", "bootguard", "csplugins", "csplugins_check",
-           "settings", "pickupguide"]
+           "settings", "pickupguide", "stickfolders"]
 
 
 class TestSyntax(unittest.TestCase):
@@ -1287,6 +1288,88 @@ class TestFailover(unittest.TestCase):
         st = self.run_app([])          # the safe instrument stops at once: no endless reloading
         self.assertEqual(st["loads"], [SAFE])
         self.assertTrue(any("it is the safe instrument, stopping" in n for n in st["notes"]), st["notes"])
+
+
+class TestStickFolders(unittest.TestCase):
+    """uf2_4: the stick's radio/ folder mirrored to /home/alarm/radio at every load, copying only what changed."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp().replace("\\", "/") + "/"
+        self.usb, self.home = self.d + "usb/", self.d + "home/"
+        os.makedirs(self.usb)
+        os.makedirs(self.home)
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def put(self, name, data, when=1600000000):
+        path = self.usb + "radio/" + name
+        if not os.path.isdir(self.usb + "radio"):
+            os.makedirs(self.usb + "radio")
+        with open(path, "w") as f:
+            f.write(data)
+        os.utime(path, (when, when))
+
+    def run_copy(self, free=lambda p: 10 ** 12):
+        return stickfolders.copy_from_usb(self.usb, self.home, free=free)
+
+    def card(self):
+        return sorted(os.listdir(self.home + "radio")) if os.path.isdir(self.home + "radio") else None
+
+    def test_no_folder_leaves_card_alone(self):
+        self.assertEqual(self.run_copy(), [])
+        self.assertIsNone(self.card())
+        os.makedirs(self.home + "radio")
+        open(self.home + "radio/old.wav", "w").close()
+        self.assertEqual(self.run_copy(), [])
+        self.assertEqual(self.card(), ["old.wav"])
+
+    def test_copies_audio_only_then_nothing_until_changed(self):
+        self.put("a.wav", "aaaa")
+        self.put("B.FLAC", "bb")
+        self.put("notes.txt", "x")
+        log = self.run_copy()
+        self.assertEqual(sorted(log), ["radio/: copied B.FLAC", "radio/: copied a.wav"])
+        self.assertEqual(self.card(), ["B.FLAC", "a.wav"])
+        self.assertEqual(self.run_copy(), [])                     # second load: nothing copied
+        self.put("a.wav", "aaaa", when=1700000000)                # same size, new date
+        self.assertEqual(self.run_copy(), ["radio/: copied a.wav"])
+        self.put("a.wav", "changed!", when=1700000000)            # new size
+        self.assertEqual(self.run_copy(), ["radio/: copied a.wav"])
+        with open(self.home + "radio/a.wav") as f:
+            self.assertEqual(f.read(), "changed!")
+
+    def test_removed_from_stick_removed_from_card(self):
+        self.put("a.wav", "a")
+        self.put("b.wav", "b")
+        self.run_copy()
+        os.remove(self.usb + "radio/a.wav")
+        self.assertEqual(self.run_copy(), ["radio/: removed a.wav"])
+        self.assertEqual(self.card(), ["b.wav"])
+        os.remove(self.usb + "radio/b.wav")                       # an empty folder empties the copy
+        self.run_copy()
+        self.assertEqual(self.card(), [])
+
+    def test_low_space_refused(self):
+        self.put("big.wav", "x" * 1000)
+        log = stickfolders.copy_from_usb(self.usb, self.home, free=lambda p: 1500, min_free=1000)
+        self.assertIn("NOT copied big.wav", log[0])
+        self.assertEqual(self.card(), [])
+        log = stickfolders.copy_from_usb(self.usb, self.home, free=lambda p: 2500, min_free=1000)
+        self.assertEqual(log, ["radio/: copied big.wav"])
+
+    def test_never_raises(self):
+        self.put("a.wav", "a")
+        open(self.d + "blocker", "w").close()             # home is a file: the copy cannot make its folder
+        log = stickfolders.copy_from_usb(self.usb, self.d + "blocker", free=lambda p: 10 ** 12)
+        self.assertIn("copy failed", log[0])
+        self.assertTrue(all(isinstance(l, str) for l in log))
+
+    def test_fileloader_calls_it(self):
+        with open(os.path.join(py2shim.SRC, "fileloader.py")) as f:
+            src = f.read()
+        self.assertIn("import stickfolders", src)
+        self.assertIn("stickfolders.copy_from_usb()", src)
 
 
 class TestCsPlugins(unittest.TestCase):

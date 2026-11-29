@@ -5,6 +5,7 @@ import neb_globals
 import nebopts
 import scengine
 import csplugins
+import stickfolders
 #import shutil
 
 class FileLoader(object):
@@ -58,6 +59,7 @@ class FileLoader(object):
             if msg:
                 lines.append(msg)
             lines.extend(csplugins.install_from_usb())
+            lines.extend(stickfolders.copy_from_usb())      # uf2_4: radio/ -> /home/alarm/radio
             for line in lines:
                 print "uf2: " + line
             news = [line for line in lines if "up to date" not in line]     # not on every load

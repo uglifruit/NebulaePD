@@ -14,6 +14,7 @@ Then press a lit button. Expect about 5–10 s of silence while SuperCollider st
 | `07_sc_mosaic` | Rebuilds the input from matching pieces of a stick file (concatenative) | Audio in, and recordings on the stick |
 | `10_sc_snap` | Polyphonic pitch quantiser: pulls every pitched partial of the input onto a scale or chord (our SpecSnap UGen; guide `docs/manual/19b_sc_snap.md`, design `docs/SC_SNAP.md`). Needs the `sc_runtime.tgz` from `firmware/dist/stage_snap/`. Tests: `python tools/sc_snap_patch_tests.py` | Audio patched in |
 | `10_sc_snapcheck` | Hardware check of our SpecSnap UGen (not an instrument): the input snapped to a scale (Window = strength, Overlap = transients bypass, Start = scale, Pitch = root), Record writes a CPU report to `snapcheck.txt` (docs/SC_SNAP.md). Needs the `sc_runtime.tgz` from `firmware/dist/stage_snapcheck/` | Audio patched in |
+| `11_sc_radio` | A radio whose stations are your files (the stick's `radio/` folder, firmware uf2_4; or root files named `radio_*`): a dial with static between, three bands, scan, seek, a live-input station, recorded stations (guide `docs/manual/19c_sc_radio.md`, design `docs/SC_RADIO.md`) | Files in `radio/` on the stick |
 | `31-simple` | Technobear's example: a saw drone. **Loud: turn the output down first** | Nothing |
 
 Each control's CV jack adds to its knob, as on every Nebulae instrument. Pitch follows 1 V/oct, and a Pitch click
@@ -95,6 +96,13 @@ The full guide is in the manual (`docs/manual/19_sc_mosaic.md`), the design in `
 Size = grain, Density = match strictness, Start = look-back, Window = search width, Overlap = match features,
 Speed = corpus speed, Pitch = transpose; Source = the input's own past, Freeze = freeze the store. Tests:
 `python tools/sc_mosaic_tests.py`, `python tools/sc_mosaic_files_test.py`, `python tools/sc_osc_tests.py sc/07_sc_mosaic.scd`.
+
+## 11_sc_radio: a radio of your files
+The full guide is in the manual (`docs/manual/19c_sc_radio.md`), the design in `docs/SC_RADIO.md`. Start = dial,
+Size = fine tune, Speed = scan, Pitch = varispeed, Density = signal, Overlap = fading, Window = band (AM/FM/SW),
+Blend = static; File = seek, Reset = random station, Source = live input on the dial, Freeze = stuck signal, Record =
+make a station. Tests: `python tools/sc_radio_tests.py` (NRT), `python tools/sc_radio_live_test.py` (the sclang
+side, live), `python tools/sc_osc_tests.py sc/11_sc_radio.scd`.
 
 ## How they were tested
 `python tools/sc_nrt_tests.py` renders each patch in SuperCollider 3.10.4, the module's version, on the PC, with

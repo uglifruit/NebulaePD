@@ -118,6 +118,13 @@ ebulae_banks.txt`) and `docs/manual/00_stick.md`. Taken off
 - **Then (owner: "move onto SC ones", then away again):** sc_follow and sc_mosaic, auto-designed (see their
   design docs). The sc_pattern test pattern (pure functions in sclang + an NRT Score + a live OSC run) is the
   template.
+- **2026-11-29, norns round (the owner: which norns scripts offer something new? then picked radio, infinity series,
+  west-coast voice, bounce; "make decisions for me", "carry on to the next ones"):** the ten ideas are in
+  `docs/INSTRUMENT_IDEAS.md` under "From norns".
+  - **sc_radio** (SC, `sc/11_sc_radio.scd`, docs/SC_RADIO.md): built after a 3-step walk-through, the alt layer and
+    details auto. Needs **firmware uf2_4** (the stick's `radio/` folder -> `/home/alarm/radio`; falls back to root
+    `radio_*` files without it). Tests: `tools/sc_radio_tests.py` 25/25, `tools/sc_radio_live_test.py` 9/9,
+    `sc_osc_tests` 15/15; firmware 71 + 15. Staged: `firmware/dist/stage_radio/`. Awaiting hardware.
 - **The shortlist** is in `docs/INSTRUMENT_IDEAS.md`. The owner picked it on 2026-11-13, and its catalogue
   explains why each idea fits its engine. **Platform work (BLE-MIDI, the time machine, gate out) is off the
   table for now.**

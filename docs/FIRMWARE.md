@@ -10,7 +10,20 @@ Goal: a custom Nebulae firmware for the owner's **Pi 4** unit (stock v2.1.2) wit
 Pitch, fixes, Pd externals copied from the stick, `_`-prefixed abstractions hidden from the selector) → `uf1b` (back-channel) → `uf2` (SuperCollider).
 
 ## To do
-Nothing waiting on the firmware. The module runs uf2_3.
+**uf2_4 (2026-11-29, waiting for the hardware test): the stick's `radio/` folder.** For sc_radio (`docs/SC_RADIO.md`).
+It adds `stickfolders.py` and one call in `fileloader.py` (plus the VERSION line): at every instrument load the
+stick's `radio/` folder is mirrored to `/home/alarm/radio/`, copying only new or changed files (size or date),
+removing ones gone from the stick, never filling the card below 300 MB free. No `radio/` folder = the card's copy is
+left alone. Nothing else changes.
+1. Copy `firmware/dist/v2_1_2_uf2_4/neb_update.zip` to the stick root (also in `firmware/dist/stage_radio/`).
+2. **Unplug every CV/gate cable**, power on, and wait for the update LEDs and a reboot.
+3. Test: make a `radio` folder on the stick with a few WAVs, load `11_sc_radio` (SC bank). The first load copies them
+   (lines `uf2: radio/: copied …` in `neb_log.txt`); the next loads copy nothing. Turn Start: the stations.
+4. Revert, if needed: uf2_3's `neb_update.zip` (`firmware/dist/v2_1_2_uf2_3/`).
+
+71 logic tests and 15 build tests pass. Not compiled with Python 2 (none on the PC); plain Python 2, no non-ASCII
+bytes, the same constructs as `csplugins.py`.
+`neb_update.zip` sha256 `cf6354b6ae8f45e371ef88a64d6ebc3b9105b67f5825ab8525fe785227ecd5d3`.
 
 **Done 2026-11-19: uf2_3 (the pickup guide on the button LEDs) installed and confirmed working on hardware by the
 owner** ("That work great"). uf2_3 changes `control.py`, `controlhandler.py`, `ui.py`, `nebopts.py` and adds `pickupguide.py`.

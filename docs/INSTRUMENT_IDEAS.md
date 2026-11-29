@@ -74,6 +74,25 @@ with incoming audio". They picked the first four.
 | | **breathe** | A drone that ducks and darkens while you play and swells in the gaps | Pd / S |
 | | **answer** | Call and response: hears a phrase, plays back a variation of its rhythm and contour in the gap | Pd / M-L |
 
+## From norns (2026-11-29)
+The owner asked which monome norns scripts (norns.community, monome/we) offer something new here. Ideas only: norns
+code is mostly GPL. monome/we (PolyPerc, PolySub, KarplusRings) adds nothing new. Grid/screen/MIDI/crow scripts,
+loopers, granular, reverbs and drones are covered already or don't fit a panel without a screen. **★ = picked by the
+owner (radio, infinity series, west-coast voice, bounce).**
+
+| | Idea (after) | What it is | Engine / effort |
+|---|---|---|---|
+| ★ | **radio** (ortf, pirate-radio, uhf): **built 2026-11-29** (`sc/11_sc_radio.scd`, docs/SC_RADIO.md; firmware uf2_4 for the `radio/` folder), awaiting hardware | Stick files as stations on a dial, playing all the time; static and bleed between; AM/FM/shortwave; scan, seek, live input, recorded stations | SC / M |
+| ★ | **infinity series** (nørgård) | Per Nørgård's self-similar melody; layers at ½×, 2×, 4× make canons; interval, offset, scale, voices; clock on Reset | SC / S-M |
+| ★ | **west-coast voice** (passersby) | Complex oscillator, wavefolder, FM, a low-pass gate pinged by Reset, glide on V/oct | SC / S-M |
+| ★ | **bounce** (boingg, rebound) | Balls dropped by a gate bounce faster as they settle (gravity, elasticity); ping a voice or echo the input in accelerating repeats | Pd / S-M |
+| | **cellular automaton** (less concepts) | An elementary CA rule on one knob; its cells pick notes for two voices; gate reseeds, Freeze holds | Pd or SC / S |
+| | **rungler** (benjolis, blippoo) | Two oscillators, a shift register feeding their pitch, a twin-peak filter | SC / S-M |
+| | **turntable** (turntable, rpmate) | Platter inertia, brake/spin-up, scratching from CV on Start | Pd / S-M |
+| | **tape wear** (tapedeck) | Saturation, wow and flutter, hiss, dropouts, age | SC or Pd / S-M |
+| | **acid line** (acid-test) | A generative bassline with accents and slides into a diode ladder, clocked by Reset | SC / M |
+| | **rotary speaker** (leslie) | Doppler and tremolo with rotor inertia | SC or Pd / S |
+
 ## The platform (not this round)
 | Idea | What it is | Effort |
 |---|---|---|
