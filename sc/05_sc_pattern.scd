@@ -205,12 +205,26 @@ if(~nrtTest.isNil, {
 					});
 				});
 				~nextGrid = t + ~dt;
+				~nPulse = 0;
 			}, {
 				// a phase-locked loop: the module's pulses jitter by a poll pass (5.3 ms, 4 % of a 16th at
 				// 120 BPM), so each pulse nudges the tempo and the phase instead of setting them
 				var e = t - ~lastFiredGrid;       // the pulse against the step already sent for it
 				d = t - ~lastPulse;
 				~ext = true;
+				~nPulse = ~nPulse + 1;
+				if(~nPulse == 1, {
+					// the second pulse: the first interval measured sets the tempo at once (the free tempo before
+					// it can be far off), and this pulse gets its step if none was sent for it (2026-11-29)
+					~dt = d.clip(0.03, 2);
+					~pendDt = nil;
+					if(e > (0.5 * d), {
+						~fire.(t + ~lout);
+						~nextGrid = t + ~dt;
+					}, {
+						~nextGrid = ~lastFiredGrid + ~dt + (0.5 * e);
+					});
+				}, {
 				// late pulses (a stalled poll loop) are far likelier than early ones: match up to 60 % late
 				if((e > (-0.4 * ~dt)) and: { e < (0.6 * ~dt) }, {
 					if((d - ~dt).abs > (0.15 * ~dt), {
@@ -233,7 +247,7 @@ if(~nrtTest.isNil, {
 					~dt = d.clip(0.03, 2);
 					~fire.(t + ~lout);       // a pulse with no step sent for it (a much faster clock): now
 					~nextGrid = t + ~dt;
-				});
+				}) });
 			});
 			if(~scpLog == true, { ("SCPLOG pulse " ++ t.round(0.0001)).postln });
 			~lastPulse = t;

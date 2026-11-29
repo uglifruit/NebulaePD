@@ -33,6 +33,7 @@ import scsender         # noqa: E402
 
 PATCH = os.path.join(ROOT, "sc", "05_sc_pattern.scd").replace("\\", "/")
 OUT = os.path.join(ROOT, "firmware", "dist", "sc_pattern").replace("\\", "/")
+RUNNING = "05_sc_pattern running"        # the patch's start line (sc_series_tests reuses the live test)
 FAILS = []
 
 
@@ -209,7 +210,7 @@ def live_once(quant):
     th = threading.Thread(target=lambda: [lines.append(ln.rstrip()) for ln in proc.stdout], daemon=True)
     th.start()
     end = time.time() + 60
-    while time.time() < end and not any("05_sc_pattern running" in ln for ln in lines):
+    while time.time() < end and not any(RUNNING in ln for ln in lines):
         time.sleep(0.1)
     sock = scsender.ScSend()
     rng = random.Random(4)
@@ -281,7 +282,7 @@ def live_once(quant):
     ok_seq = ks[1:] == list(range(1, len(ks))) and len(ks) == 48
     _chk(ok_seq,
           f"one step per pulse, none doubled or skipped ({len(ks)} steps for 48 pulses)")
-    gap = [f for f in fires if pulses[47] + 0.2 < f[2] < pulses[48] - 0.1]
+    gap = [f for f in fires if pulses[47] + 0.2 < f[2] < pulses[47] + 1.9]   # its own tempo after 2 s
     gi = np.diff([f[2] for f in gap])
     _chk(len(gap) > 10 and np.allclose(gi, 0.125, atol=0.006), f"the clock stops: it carries on ({len(gap)} "
                                                                f"steps, {gi.mean() if len(gi) else 0:.4f} s apart)")

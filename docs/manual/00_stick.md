@@ -91,6 +91,7 @@ higher, **Freeze** = much higher. All four flash once when it picks up.
 | **sc_swarm** | SuperCollider | A drone of drifting oscillators |
 | **sc_snap** | SuperCollider | Pulls any sound onto a scale or chord (needs the new `sc_runtime.tgz`) |
 | **sc_radio** | SuperCollider | A radio whose stations are your files (a `radio` folder on the stick; firmware uf2_4) |
+| **sc_series** | SuperCollider | The infinity series: a canon that never ends |
 | **999_fw_backup** | Csound | Utility: firmware backup and inventory (parked in `parked/`, see Utilities) |
 
 ## Also on the stick
