@@ -16,6 +16,7 @@ Then press a lit button. Expect about 5–10 s of silence while SuperCollider st
 | `10_sc_snapcheck` | Hardware check of our SpecSnap UGen (not an instrument): the input snapped to a scale (Window = strength, Overlap = transients bypass, Start = scale, Pitch = root), Record writes a CPU report to `snapcheck.txt` (docs/SC_SNAP.md). Needs the `sc_runtime.tgz` from `firmware/dist/stage_snapcheck/` | Audio patched in |
 | `11_sc_radio` | A radio whose stations are your files (the stick's `radio/` folder, firmware uf2_4; or root files named `radio_*`): a dial with static between, three bands, scan, seek, a live-input station, recorded stations (guide `docs/manual/19c_sc_radio.md`, design `docs/SC_RADIO.md`) | Files in `radio/` on the stick |
 | `12_sc_series` | Per Nørgård's infinity series as a canon: up to 4 voices at 1, ½, ¼, ⅛ speed that always fit; loop, inversion, retrograde, its own voices (guide `docs/manual/19d_sc_series.md`, design `docs/SC_SERIES.md`). Tests: `python tools/sc_series_tests.py` | Nothing (its own tempo), or a clock into Reset |
+| `13_sc_west` | A west-coast voice: FM oscillator, sine wavefolder, low-pass gate struck from Reset (guide `docs/manual/19e_sc_west.md`, design `docs/SC_WEST.md`). Tests: `python tools/sc_west_tests.py` | Reset (button or gate), or Freeze to hold it open |
 | `31-simple` | Technobear's example: a saw drone. **Loud: turn the output down first** | Nothing |
 
 Each control's CV jack adds to its knob, as on every Nebulae instrument. Pitch follows 1 V/oct, and a Pitch click

@@ -84,7 +84,7 @@ owner (radio, infinity series, west-coast voice, bounce).**
 |---|---|---|---|
 | ★ | **radio** (ortf, pirate-radio, uhf): **built 2026-11-29** (`sc/11_sc_radio.scd`, docs/SC_RADIO.md; firmware uf2_4 for the `radio/` folder), awaiting hardware | Stick files as stations on a dial, playing all the time; static and bleed between; AM/FM/shortwave; scan, seek, live input, recorded stations | SC / M |
 | ★ | **infinity series** (nørgård): **built 2026-11-29** (`sc/12_sc_series.scd`, docs/SC_SERIES.md, auto-designed), awaiting hardware | Per Nørgård's self-similar melody; layers at ½×, 2×, 4× make canons; interval, offset, scale, voices; clock on Reset | SC / S-M |
-| ★ | **west-coast voice** (passersby) | Complex oscillator, wavefolder, FM, a low-pass gate pinged by Reset, glide on V/oct | SC / S-M |
+| ★ | **west-coast voice** (passersby): **built 2026-11-29** (`sc/13_sc_west.scd`, docs/SC_WEST.md, auto-designed), awaiting hardware | Complex oscillator, wavefolder, FM, a low-pass gate pinged by Reset, glide on V/oct | SC / S-M |
 | ★ | **bounce** (boingg, rebound) | Balls dropped by a gate bounce faster as they settle (gravity, elasticity); ping a voice or echo the input in accelerating repeats | Pd / S-M |
 | | **cellular automaton** (less concepts) | An elementary CA rule on one knob; its cells pick notes for two voices; gate reseeds, Freeze holds | Pd or SC / S |
 | | **rungler** (benjolis, blippoo) | Two oscillators, a shift register feeding their pitch, a twin-peak filter | SC / S-M |

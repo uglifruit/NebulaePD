@@ -127,6 +127,8 @@ ebulae_banks.txt`) and `docs/manual/00_stick.md`. Taken off
     `sc_osc_tests` 15/15; firmware 71 + 15. Staged: `firmware/dist/stage_radio/`. Awaiting hardware.
   - **sc_series** (SC, `sc/12_sc_series.scd`, docs/SC_SERIES.md): auto-designed. Tests `tools/sc_series_tests.py`.
     Its clock fix (the second pulse sets the tempo) went into `05_sc_pattern` too. Awaiting hardware.
+  - **sc_west** (SC, `sc/13_sc_west.scd`, docs/SC_WEST.md): auto-designed. Tests `tools/sc_west_tests.py` 18/18,
+    `sc_osc_tests` 17/17. Awaiting hardware.
 - **The shortlist** is in `docs/INSTRUMENT_IDEAS.md`. The owner picked it on 2026-11-13, and its catalogue
   explains why each idea fits its engine. **Platform work (BLE-MIDI, the time machine, gate out) is off the
   table for now.**
