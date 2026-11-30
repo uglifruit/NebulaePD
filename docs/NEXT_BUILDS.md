@@ -131,6 +131,11 @@ ebulae_banks.txt`) and `docs/manual/00_stick.md`. Taken off
     `sc_osc_tests` 17/17. Awaiting hardware.
   - **bounce** (Pd, `patches/14_bounce.pd`, docs/BOUNCE.md): auto-designed. Tests `tools/bounce_tests.py` (11
     scenarios, CPU 0.40x shimmer). Stick `P_bounce.pd`. Awaiting hardware. **All four norns picks are built.**
+- **2026-11-30: the 1 GB stick loses data.** `12_sc_series.scd`, `13_sc_west.scd` and `sc_runtime.tgz` turned into
+  random bytes of the right size (chkdsk clean), so both patches failed to start (sclang's log is block-buffered:
+  the parse error never showed) and the SpecSnap runtime 2f4451c2 never installed. Re-copied; after copying, **eject
+  and re-plug, then run `python tools/stick_verify.py D:/`** (reads every file back and compares it by content with
+  the repo). The owner was advised to replace the stick.
 - **The shortlist** is in `docs/INSTRUMENT_IDEAS.md`. The owner picked it on 2026-11-13, and its catalogue
   explains why each idea fits its engine. **Platform work (BLE-MIDI, the time machine, gate out) is off the
   table for now.**
