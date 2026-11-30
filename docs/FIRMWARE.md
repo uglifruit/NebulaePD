@@ -10,7 +10,9 @@ Goal: a custom Nebulae firmware for the owner's **Pi 4** unit (stock v2.1.2) wit
 Pitch, fixes, Pd externals copied from the stick, `_`-prefixed abstractions hidden from the selector) → `uf1b` (back-channel) → `uf2` (SuperCollider).
 
 ## To do
-**uf2_4 (2026-11-29, waiting for the hardware test): the stick's `radio/` folder.** For sc_radio (`docs/SC_RADIO.md`).
+Nothing waiting on the firmware. The module runs uf2_4.
+
+**Done 2026-11-30: uf2_4 (the stick's `radio/` folder) installed and working** (`neb_log.txt`: "Firmware updated to: v2_1_2_uf2_4", the five stations copied once, Radio played them). For sc_radio (`docs/SC_RADIO.md`).
 It adds `stickfolders.py` and one call in `fileloader.py` (plus the VERSION line): at every instrument load the
 stick's `radio/` folder is mirrored to `/home/alarm/radio/`, copying only new or changed files (size or date),
 removing ones gone from the stick, never filling the card below 300 MB free. No `radio/` folder = the card's copy is

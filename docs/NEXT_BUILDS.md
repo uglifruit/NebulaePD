@@ -124,7 +124,7 @@ ebulae_banks.txt`) and `docs/manual/00_stick.md`. Taken off
   - **sc_radio** (SC, `sc/11_sc_radio.scd`, docs/SC_RADIO.md): built after a 3-step walk-through, the alt layer and
     details auto. Needs **firmware uf2_4** (the stick's `radio/` folder -> `/home/alarm/radio`; falls back to root
     `radio_*` files without it). Tests: `tools/sc_radio_tests.py` 25/25, `tools/sc_radio_live_test.py` 9/9,
-    `sc_osc_tests` 15/15; firmware 71 + 15. Staged: `firmware/dist/stage_radio/`. Awaiting hardware.
+    `sc_osc_tests` 15/15; firmware 71 + 15. On the stick. **Works on hardware (2026-11-30)**; uf2_4 installed and working.
   - **sc_series** (SC, `sc/12_sc_series.scd`, docs/SC_SERIES.md): auto-designed. Tests `tools/sc_series_tests.py`.
     Its clock fix (the second pulse sets the tempo) went into `05_sc_pattern` too. Awaiting hardware.
   - **sc_west** (SC, `sc/13_sc_west.scd`, docs/SC_WEST.md): auto-designed. Tests `tools/sc_west_tests.py` 18/18,

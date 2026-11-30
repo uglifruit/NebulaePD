@@ -71,3 +71,6 @@ stickfolders/Radio take only WAV, AIFF and FLAC, so MP3 can't be used. The owner
 `tools/radio_prep.py` (miniaudio on the PC) makes a mono 16-bit 22.05 kHz WAV of 600 s from 10 min in, with 50 ms
 fades; 26.5 MB each. The MP3s were moved off the stick to `firmware/dist/radio_mp3/` (not committed), the WAVs are in
 `firmware/dist/radio_wav/` and on the stick. All five load in the patch at 600 s (0.4 s on the PC).
+
+## Hardware
+**2026-11-30, the owner: "Radio worked"** (uf2_4 installed, the five film excerpts copied on the first load). Not yet reported: how the bands, scan, Freeze and Record feel; CPU on the module.

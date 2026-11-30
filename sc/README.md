@@ -106,6 +106,19 @@ Blend = static; File = seek, Reset = random station, Source = live input on the 
 make a station. Tests: `python tools/sc_radio_tests.py` (NRT), `python tools/sc_radio_live_test.py` (the sclang
 side, live), `python tools/sc_osc_tests.py sc/11_sc_radio.scd`.
 
+## 12_sc_series: the infinity series as a canon
+The full guide is in the manual (`docs/manual/19d_sc_series.md`), the design in `docs/SC_SERIES.md`. Start = where
+in the series, Size = loop (fully clockwise = endless), Density = voices 1-4 (each half as fast), Overlap = interval,
+Window = timbre, Blend = space, Speed = tempo (clocked: swing), Pitch = root; Reset = clock, Freeze = hold, Record =
+retrograde, Source = inversion, File = home. Tests: `python tools/sc_series_tests.py` (logic in sclang, NRT, the
+live clock).
+
+## 13_sc_west: a west-coast voice
+The full guide is in the manual (`docs/manual/19e_sc_west.md`), the design in `docs/SC_WEST.md`. Start = FM ratio,
+Size = FM index, Density = folds, Overlap = decay, Window = shape, Blend = peak, Speed = drift/glide, Pitch = note;
+Reset = strike, Freeze = hold open, Record = auto-strike, Source = the input through the folder and gate. Tests:
+`python tools/sc_west_tests.py`, `python tools/sc_osc_tests.py sc/13_sc_west.scd`.
+
 ## How they were tested
 `python tools/sc_nrt_tests.py` renders each patch in SuperCollider 3.10.4, the module's version, on the PC, with
 scripted knob moves, and checks the audio:
