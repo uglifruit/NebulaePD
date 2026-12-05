@@ -139,7 +139,8 @@ ebulae_banks.txt`) and `docs/manual/00_stick.md`. Taken off
 - **2026-12-05: tangle** (Csound, `instr/tangle.instr`, docs/TANGLE.md): the owner asked for a Benjolin-style
   instrument with the gate out; four walk-through rounds. Tests `tools/tangle_sim.py` 26/26 + 6.09 (CPU 1.19x).
   The Csound bank was full: **bt_storyteller goes to the stick's `parked/`** and `025_tangle` takes green / Reset.
-  Staged in `firmware/dist/stage_tangle/` (the stick wasn't plugged in). Awaiting hardware.
+  **Done:** copied to the stick with the rebuilt manual PDF and `nebulae_banks.txt`; eject/re-plug, then
+  `stick_verify` 0 bad; pushed. The owner called it done on 2026-12-05.
   - Found on the way: the stock firmware's EOL jack follows `gkeol` as a level (docs/INSTR.md); instr 1 starts at
     1 s in the module's score, so test button presses must come after it; the automation instrument can `fout`
     the pre-DC-blocker globals and `fprintks` the gate for exact checks.

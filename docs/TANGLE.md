@@ -88,7 +88,14 @@ design follows the standard Benjolin architecture.
 | level | Classic −6.8/−7.6, Stereo −6.8/−12.4, Dual −7.7/−7.8, Digital −9.4/−7.5 dB; External, filter open, −4.6 dB of its input |
 | sweep | 60 s of extremes: bounded, no NaN (pre-DC peak 1.71); CPU 1.19× the factory looper, worst case 1.42× |
 
-## Hardware questions
+## Status (2026-12-05): done
+- On the stick as `025_tangle.instr`: Csound user bank, green group, Reset. `bt_storyteller.instr` is in the
+  stick's `parked/` folder.
+- The rebuilt manual PDF (122 pages, guide on pp. 86-87) and a fresh `nebulae_banks.txt` are on the stick too.
+- After eject and re-plug, `tools/stick_verify.py` found 0 bad files.
+- Committed and pushed. The owner called it done.
+
+## Hardware questions (if anything turns up)
 - **The gate output:** does it follow the register at slow clocks (Speed anticlockwise), and stay clean with Freeze?
 - **CPU on the Pi:** 1.2× the looper offline; the worst case (everything at the top, Classic) is 1.4×.
 - **Self-oscillation level** against the rest: is it too loud or too quiet?
