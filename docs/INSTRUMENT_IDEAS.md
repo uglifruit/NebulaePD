@@ -67,6 +67,7 @@ with incoming audio". They picked the first four.
 | ★ | **lattice**: **built 2026-11-15** (`instr/lattice.instr`; after the Make Noise Soundhack Plexiphon) | A stereo delay network, modeless from reverb to multi-tap echo, super-infinite | Csound / M |
 | ★ | **horizon**: **built 2026-11-15** (`instr/horizon.instr`; after the Bastl Dark Matter) | A feedback loop you play into: drive, boosts, overdrive, dynamics open or duck it | Csound / S-M |
 | ★ | **prism**: **built 2026-11-15** (`instr/prism.instr`; after the 4ms SMR) | Six resonant filters on 11 scales, rotating and morphing, odds left / evens right | Csound / M |
+| ★ | **tangle**: **built 2026-12-05** (`instr/tangle.instr`, docs/TANGLE.md; the owner's idea, after the Benjolin; four walk-through rounds) | Two triangle oscillators, soft-comparator PWM, a 3-16 step register (XOR, lock, chaos, external clock, input as data), a nonlinear stereo SVF, five output modes, the gate out | Csound / M |
 | | **spiral** | An endless rising/falling Shepard–Risset drone | Pd / S |
 | | **accrete** | Each note you play is caught as a frozen spectrum and layered in: a drone that builds from your playing (recommended next) | SC or Pd / M |
 | | **memory** | Tracks the pitches you play; the most-played become a slowly gathering drone chord | SC / M |

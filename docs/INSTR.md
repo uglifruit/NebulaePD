@@ -41,6 +41,11 @@ Button modes: triggered, latching, momentary, incremental (needs max). Edge: ris
 
 Stereo files: right channel table snippet is on page 2 of the dev reference (offset 599).
 Pulse output: write `gkeol` (cleared by Python each control cycle).
+- **Gate output as a level (stock firmware, checked 2026-12-05):** `controlhandler.handleEndOfLoop` (unit tree) holds
+  the EOL jack high while `gkeol > 0` (with `gksizestatus` at 0) and low otherwise; the "cleared by Python" path is
+  commented out. It polls once per pass (~5 ms), so the jack follows gates up to roughly 50-100 changes a second.
+  `instr/tangle.instr` drives it with its register's output bit. `eol,engine` in nebconfig (uf2) hands the jack to
+  an instrument's own GPIO code instead (Pearls).
 
 ## Gotchas
 - **V1-era ports** (Drip Water, Vinyl Dust, Bowed Drone, FM Grit, Four Osc...) were written for Nebulae V1 and some

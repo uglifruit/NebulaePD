@@ -136,6 +136,13 @@ ebulae_banks.txt`) and `docs/manual/00_stick.md`. Taken off
   the parse error never showed) and the SpecSnap runtime 2f4451c2 never installed. Re-copied; after copying, **eject
   and re-plug, then run `python tools/stick_verify.py D:/`** (reads every file back and compares it by content with
   the repo). The owner was advised to replace the stick.
+- **2026-12-05: tangle** (Csound, `instr/tangle.instr`, docs/TANGLE.md): the owner asked for a Benjolin-style
+  instrument with the gate out; four walk-through rounds. Tests `tools/tangle_sim.py` 26/26 + 6.09 (CPU 1.19x).
+  The Csound bank was full: **bt_storyteller goes to the stick's `parked/`** and `025_tangle` takes green / Reset.
+  Staged in `firmware/dist/stage_tangle/` (the stick wasn't plugged in). Awaiting hardware.
+  - Found on the way: the stock firmware's EOL jack follows `gkeol` as a level (docs/INSTR.md); instr 1 starts at
+    1 s in the module's score, so test button presses must come after it; the automation instrument can `fout`
+    the pre-DC-blocker globals and `fprintks` the gate for exact checks.
 - **The shortlist** is in `docs/INSTRUMENT_IDEAS.md`. The owner picked it on 2026-11-13, and its catalogue
   explains why each idea fits its engine. **Platform work (BLE-MIDI, the time machine, gate out) is off the
   table for now.**

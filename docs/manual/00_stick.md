@@ -76,8 +76,9 @@ higher, **Freeze** = much higher. All four flash once when it picks up.
 | **lattice** | Csound | A network of delays, from reverb to multi-tap echo (after the Make Noise Soundhack Plexiphon) |
 | **horizon** | Csound | A feedback loop you play into: drive, boost, scream (after the Bastl Dark Matter) |
 | **prism** | Csound | Six resonant filters on a scale, rotating (after the 4ms Spectral Multiband Resonator) |
+| **tangle** | Csound | Two oscillators tangled through a shift register: chaos, patterns, a gate out (after the Benjolin) |
 | **Pearls** | Csound | Mutable Instruments Beads, ported |
-| **bt_storyteller** | Csound | The granular looper, narrating to your PC over Bluetooth |
+| **bt_storyteller** | Csound | The granular looper, narrating to your PC over Bluetooth (parked in `parked/` to make room for tangle) |
 | **AVALON** | Csound | Ian Hoogeboom's wavetable morph oscillator (after the Synthesis Technology E350 / E352) |
 | **Bowed Drone** | Csound | Collin Russell's bowed-string drone |
 | **Mars Affects** | Csound | Ian Hoogeboom's filter, VCA, delay and shimmer reverb |

@@ -1,0 +1,277 @@
+nebconfigbegin
+ksmps,32
+-B,2048
+-b,512
+sr,48000
+freeze,latching,rising
+reset,triggered,rising
+source,latching,falling
+file,incremental,falling
+record,latching,rising
+speed,0.5
+pitch,0.6
+start,0.3
+size,0.4
+density,0.2
+window,0.5
+overlap,0.5
+blend,0.3
+start_alt,0
+size_alt,0.5
+density_alt,0.2
+window_alt,0
+overlap_alt,0
+blend_alt,0.5
+pitch_alt,0
+nebconfigend
+
+; tangle.instr - two oscillators tangled through a shift register, into a resonant stereo filter (in the spirit of
+; a Benjolin). NebulaePD. Designed with the owner 2026-12-05 (four walk-through rounds); decisions in
+; docs/TANGLE.md. MIT.
+;
+; Pitch    OSC1, 1V/oct (click = C3, 130.8 Hz)
+; Speed    OSC2, the register's clock: 0.1 Hz .. 4 kHz
+; Start    register -> OSC1 (the stepped value moves OSC1 round its note, +-2.5 octaves at full)
+; Size     register length: 3 .. 16 steps
+; Density  register -> OSC2 (the clock modulates itself: chaos)
+; Window   filter cutoff, 30 Hz .. 16 kHz
+; Overlap  resonance, up to self-oscillation
+; Blend    register -> filter cutoff (+-3 octaves at full)
+; Freeze   loop lock: the register feeds its own output bit back, so the pattern repeats every Size steps (LED)
+; Source   XOR feedback: the new bit = OSC1's bit XOR the register's output bit (LED); off = OSC1's bit alone
+; Record   the left input feeds the register instead of OSC1 (its polarity at each clock) (LED)
+; Reset    external clock: each gate steps the register; OSC2 takes over again 2 s after the last gate
+; File     output mode (no LED): Classic -> Stereo -> Dual -> Digital -> External; held 1 s = Classic
+;            Classic   filtered PWM | raw PWM
+;            Stereo    low-pass | band-pass
+;            Dual      OSC1 triangle | OSC2 triangle
+;            Digital   the register's stepped wave | OSC1 XOR OSC2
+;            External  filtered input L | filtered input R
+; Gate out the register's output bit (with Freeze: a rhythm Size steps long)
+; alt (hold Source): Start = filter response LP -> BP -> HP, Size = stereo spread (R cutoff +-1 oct),
+;   Density = drive, Window = OSC2 -> cutoff, Overlap = chaos (flipped bits), Blend = level +-12 dB,
+;   Pitch = OSC1 fine tune (0 .. +1 semitone), Speed = input gain (Nebulae's own)
+;
+; Instruments: 10 control, 20 the engine (one per-sample opcode), 30 out.
+
+gkF1 init 130.8128
+gkF2 init 20
+gkR1 init 0
+gkR2 init 0
+gkRF init 0
+gkFM init 0
+gkCut init 1000
+gkSpr init 1
+gkRq init 0.5
+gkDrv init 1
+gkResp init 0
+gkLen init 8
+gkXor init 1
+gkLock init 0
+gkChaos init 0
+gkRec init 0
+gkExt init 0
+gkUseExt init 0
+gkW1 init 1
+gkW2 init 0
+gkW3 init 0
+gkW4 init 0
+gkW5 init 0
+gkLvl init 1
+gkMode init 0
+gaL init 0
+gaR init 0
+
+; The whole voice, sample by sample: two triangle cores, the soft comparator (PWM), the register clocked by
+; OSC2's rising edge (or the external step), its 3-bit value, two nonlinear state-variable filters, and the five
+; output modes mixed by their weights. Reads the gk globals set by instr 10. Out: left, right, the output bit.
+opcode Tangle, aak, aa
+ainL, ainR xin
+setksmps 1
+kp1 init 0
+kp2 init 0.37
+kreg init 181
+kbit init 1
+kdacT init 0.5
+kdac init 0.5
+kpb2 init 1
+kpe init 0
+kib init 0
+ks1L init 0
+ks2L init 0
+ks1R init 0
+ks2R init 0
+khpL init 0
+kbpL init 0
+klpL init 0
+khpR init 0
+kbpR init 0
+klpR init 0
+kinL downsamp ainL
+kinR downsamp ainR
+; ---- the oscillators: the register's value moves both round their own frequency
+kd = kdac - 0.5
+kf1 = min(gkF1 * exp(gkR1 * 3.4657359 * kd), 20000)       ; (2^(5 R d): +-2.5 octaves at R = 1)
+kf2 = min(gkF2 * exp(gkR2 * 3.4657359 * kd), 20000)
+kp1 = kp1 + kf1 / sr
+kp1 = kp1 - int(kp1)
+kp2 = kp2 + kf2 / sr
+kp2 = kp2 - int(kp2)
+kt1 = 1 - 4 * abs(kp1 - 0.5)
+kt2 = 1 - 4 * abs(kp2 - 0.5)
+kq1 = (kt1 > 0 ? 1 : 0)
+kq2 = (kt2 > 0 ? 1 : 0)
+; the comparator, soft: its edge lasts about 1.5 samples whatever the frequencies (less aliasing, analogue edges)
+kG limit sr / (3 * (kf1 + kf2)), 3, 200
+kpwm = tanh(kG * (kt1 - kt2))
+; ---- the register
+kib = (kinL > 0.01 ? 1 : (kinL < -0.01 ? 0 : kib))     ; Record: the input's polarity, with hysteresis
+kdin = (gkRec > 0.5 ? kib : kq1)
+kstep = 0
+if gkUseExt == 0 then
+    kstep = (kq2 == 1 && kpb2 == 0 ? 1 : 0)
+elseif gkExt == 1 && kpe == 0 then
+    kstep = 1                                           ; (one step per gate: its block's flag, on the first sample)
+endif
+kpb2 = kq2
+kpe = gkExt
+if kstep == 1 then
+    klen = gkLen
+    kout = (kreg >> (klen - 1)) & 1
+    if gkLock > 0.5 then
+        knew = kout                                     ; locked: the register just turns
+    else
+        knew = (gkXor > 0.5 ? kdin # kout : kdin)
+        if gkChaos > 0 then
+            krn random 0, 1
+            knew = (krn < gkChaos ? 1 - knew : knew)
+        endif
+    endif
+    kreg = ((kreg << 1) | knew) & ((1 << klen) - 1)
+    kbit = (kreg >> (klen - 1)) & 1
+    kb2 = (kreg >> (klen - 2)) & 1
+    kb3 = (kreg >> (klen - 3)) & 1
+    kdacT = (kbit * 4 + kb2 * 2 + kb3) / 7
+endif
+kdac = kdac + (kdacT - kdac) * 0.067                    ; (a 0.3 ms slew: the analogue DAC's capacitor)
+; ---- the filters: the PWM in (External: the inputs), cutoff moved by the register and OSC2. Each runs only
+; while a mode that is heard uses it (left: Classic, Stereo, External; right: Stereo, External)
+ke = gkW5
+kmod = exp(0.6931472 * (gkRF * 6 * kd + gkFM * 3 * kt2))
+kdm = gkRq
+if gkW1 + gkW2 + gkW5 > 0.0001 then
+    kxL = tanh(((1 - ke) * kpwm + ke * kinL) * gkDrv)
+    kfL limit gkCut * kmod, 20, 18000
+    kgL = tan(3.1415927 * kfL / sr)
+    khpL = (kxL - (2 * kdm + kgL) * ks1L - ks2L) / (1 + 2 * kdm * kgL + kgL * kgL)
+    kbpL = kgL * khpL + ks1L
+    kbpL = 2 * tanh(0.5 * kbpL)                         ; (saturating: bounds the self-oscillation, adds growl)
+    ks1L = 2 * kbpL - ks1L
+    klpL = kgL * kbpL + ks2L
+    ks2L = 2 * klpL - ks2L
+endif
+if gkW2 + gkW5 > 0.0001 then
+    kxR = tanh(((1 - ke) * kpwm + ke * kinR) * gkDrv)
+    kfR limit gkCut * kmod * gkSpr, 20, 18000
+    kgR = tan(3.1415927 * kfR / sr)
+    khpR = (kxR - (2 * kdm + kgR) * ks1R - ks2R) / (1 + 2 * kdm * kgR + kgR * kgR)
+    kbpR = kgR * khpR + ks1R
+    kbpR = 2 * tanh(0.5 * kbpR)
+    ks1R = 2 * kbpR - ks1R
+    klpR = kgR * kbpR + ks2R
+    ks2R = 2 * klpR - ks2R
+endif
+; the response LP -> BP -> HP (alt Start) for Classic and External
+kr2 = gkResp * 2
+kwl = max(0, 1 - kr2)
+kwb = 1 - abs(kr2 - 1)
+kwh = max(0, kr2 - 1)
+kfoL = kwl * klpL + kwb * kbpL * 2 + kwh * khpL        ; (BP x 2: it loses the PWM's strong low partials)
+kfoR = kwl * klpR + kwb * kbpR * 2 + kwh * khpR
+; ---- the modes (weights crossfade over ~20 ms at a change)
+kxo = (kq1 # kq2) * 2 - 1
+kL = (gkW1 + gkW5) * kfoL * 0.7 + gkW2 * klpL * 0.7 + gkW3 * kt1 * 0.8 + gkW4 * (kdac * 2 - 1)
+kR = (gkW5 * kfoR * 0.7 + gkW1 * kpwm * 0.45 + gkW2 * kbpR * 1.4 + gkW3 * kt2 * 0.8 + gkW4 * kxo * 0.45)
+xout a(kL), a(kR), kbit
+endop
+
+instr 1
+event_i "i", 10, 0, -1
+event_i "i", 20, 0, -1
+event_i "i", 30, 0, -1
+endin
+
+instr 10
+; ---- the knobs
+gkF1 = 130.8128 * exp(0.6931472 * ((gkpitch - 0.6) * 5 + gkpitch_alt / 12))
+gkF2 = 0.1 * exp(10.596635 * min(max(gkspeed, 0), 1))   ; 0.1 Hz .. 4 kHz
+gkR1 = gkloopstart
+gkR2 = gkdensity
+gkRF = gkblend
+gkCut = 30 * exp(6.2785 * min(max(gkwindow, 0), 1))    ; 30 Hz .. 16 kHz
+gkRq = 0.9 * pow(1 - min(max(gkoverlap, 0), 1), 1.6) - 0.02   ; (below 0 past ~0.9: self-oscillation)
+gkDrv = (0.5 + 3.5 * gkdensity_alt) * (1 - 0.6 * gkoverlap)
+gkResp = min(max(gkloopstart_alt, 0), 1)
+gkSpr = exp(1.3862944 * (gkloopsize_alt - 0.5))         ; +-1 octave
+gkFM = gkwindow_alt
+gkChaos = gkoverlap_alt * 0.5
+gkLvl = pow(2, (gkblend_alt - 0.5) * 4)
+; register length 3 .. 16, with hysteresis so a knob on a boundary doesn't flicker
+klx = 3 + 13 * min(max(gkloopsize, 0), 1)
+klen init 8
+if abs(klx - klen) > 0.7 then
+    klen = int(klx + 0.5)
+endif
+gkLen = klen
+gkXor = (gksource > 0.5 ? 1 : 0)
+gkLock = (gkfreeze > 0.5 ? 1 : 0)
+gkRec = (gkrecord > 0.5 ? 1 : 0)
+; ---- File: a press = the next mode (on release), held 1 s = Classic
+kt timeinsts
+kfs = (gkfilestate > 0.5 ? 1 : 0)
+kfp init 0
+kdown init 0
+kfired init 0
+kmode init 0
+if kfs == 1 && kfp == 0 then
+    kdown = kt
+    kfired = 0
+endif
+if kfs == 1 && kfired == 0 && kt - kdown >= 1 then
+    kmode = 0
+    kfired = 1
+endif
+if kfs == 0 && kfp == 1 && kfired == 0 then
+    kmode = (kmode + 1) % 5
+endif
+kfp = kfs
+gkMode = kmode
+gkW1 portk (kmode == 0 ? 1 : 0), 0.007
+gkW2 portk (kmode == 1 ? 1 : 0), 0.007
+gkW3 portk (kmode == 2 ? 1 : 0), 0.007
+gkW4 portk (kmode == 3 ? 1 : 0), 0.007
+gkW5 portk (kmode == 4 ? 1 : 0), 0.007
+; ---- the external clock: Reset gates step the register; OSC2 takes over 2 s after the last
+kclk trigger gkreset, 0.5, 0
+klast init -10
+if kclk == 1 then
+    klast = kt
+endif
+gkExt = kclk
+gkUseExt = (kt - klast < 2 ? 1 : 0)
+endin
+
+instr 20
+ainL, ainR inch 1, 2
+aL, aR, kbit Tangle ainL, ainR
+gkeol = kbit                                            ; the gate out: high while the output bit is 1
+gaL = aL
+gaR = aR
+endin
+
+instr 30
+aL dcblock gaL, 0.9995                                  ; (the default 0.99 is a 76 Hz high-pass)
+aR dcblock gaR, 0.9995
+kl portk gkLvl, 0.02
+outs tanh(aL * kl), tanh(aR * kl)
+endin

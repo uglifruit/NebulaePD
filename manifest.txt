@@ -28,7 +28,7 @@ Csound, user bank  -  Speed anticlockwise (left light)  -  25 files
       Record  21  022_lattice
       File    22  023_horizon
       Source  23  024_prism
-      Reset   24  bt_storyteller
+      Reset   24  025_tangle
       Freeze  25  pearls
 ==============================================================================
 Factory (built in)  -  Speed in the middle (both lights)  -  5 files
