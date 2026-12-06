@@ -7,8 +7,9 @@
 
 Mirrors the firmware: the module copies the stick's .instr / .pd / .scd files into its banks at each load (a bank
 is replaced only when the stick has files of that type), sorts them like filehandler.py (whole path, ignoring case:
-digits before letters), hides "_" files in the Pd and SC banks, and shows at most 25 per bank, five per Pitch-light
-colour. The factory bank is fixed in the firmware.
+digits before letters), hides "_" files in the Pd and SC banks, and shows them five per Pitch-light colour. The
+factory bank is fixed in the firmware. Firmware uf2_5 has no limit per bank (pages 1-6 white..purple, 7-12 the same
+colours blinking slowly, 13 on blinking fast); uf1-uf2_4 reached only the first 25.
 """
 import argparse
 import os
@@ -21,9 +22,15 @@ BANKS = [  # (title, Speed position / light, extension, hide "_" files, stick fo
     ("Pd", "Speed clockwise (right light green)", ".pd", True),
     ("SuperCollider", "Speed clockwise again (right light BLUE)", ".scd", True),
 ]
-COLOURS = ["white", "orange", "yellow", "blue", "green"]
+COLOURS = ["white", "orange", "yellow", "blue", "green", "purple"]
+BLINKS = ["", ", blinking slowly", ", blinking fast"]
 BUTTONS = ["Record", "File", "Source", "Reset", "Freeze"]
-MAX_FILES = 25
+OLD_LIMIT = 25   # uf1-uf2_4
+
+
+def light(page):
+    """The Pitch lights for `page` (0-based), as firmware/src instrpager.pageLight shows them."""
+    return COLOURS[page % 6] + BLINKS[min(page // 6, 2)]
 
 
 def names(folders, ext, hide):
@@ -49,11 +56,11 @@ def sheet(folders):
         if not files:
             lines.append("  (empty: the module keeps the files it copied last time, if any)")
             continue
-        if len(files) > MAX_FILES:
-            lines.append("  NOTE: only the first %d are reachable" % MAX_FILES)
-        for page in range((min(len(files), MAX_FILES) + 4) // 5):
+        if len(files) > OLD_LIMIT:
+            lines.append("  NOTE: past %d needs firmware uf2_5 (older firmware stops at %d)" % (OLD_LIMIT, OLD_LIMIT))
+        for page in range((len(files) + 4) // 5):
             group = files[page * 5:page * 5 + 5]
-            lines.append("  [%d-%d] Pitch light %s" % (page * 5 + 1, page * 5 + 5, COLOURS[page]))
+            lines.append("  [%d-%d] Pitch light %s" % (page * 5 + 1, page * 5 + 5, light(page)))
             for i, n in enumerate(group):
                 lines.append("      %-7s %2d  %s" % (BUTTONS[i], page * 5 + i + 1, n))
     lines.append("=" * 78)

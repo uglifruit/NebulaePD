@@ -10,7 +10,26 @@ Goal: a custom Nebulae firmware for the owner's **Pi 4** unit (stock v2.1.2) wit
 Pitch, fixes, Pd externals copied from the stick, `_`-prefixed abstractions hidden from the selector) → `uf1b` (back-channel) → `uf2` (SuperCollider).
 
 ## To do
-Nothing waiting on the firmware. The module runs uf2_4.
+**Waiting: install uf2_5 (no 25-instrument limit per bank), built 2026-12-06.** The owner asked to remove the
+limit; the page lights are their pick from three options.
+- **What changes:** the selector reaches every file in a bank. Pages 1-5 look as before (white, orange, yellow,
+  blue, green). Page 6 (26-30) is purple, the sixth octave colour. Pages 7-12 repeat the six colours with both
+  Pitch lights blinking slowly (1 Hz); page 13 on blinks fast (4 Hz).
+- **Files changed:** `instrpager.py` (no cap, plus `pageLight()` and `blinkOn()`) and `ui.py` (the selector's Pitch
+  lights), plus the VERSION line. Nothing else; the archive was compared file by file with uf2_4.
+- **Install:**
+  1. Copy `firmware/dist/v2_1_2_uf2_5/neb_update.zip` to the stick root.
+  2. **Unplug every CV/gate cable**, power on, and wait for the update LEDs and a reboot (it recalibrates the CV).
+  3. Test: hold Speed 1.5 s on the Csound bank and turn Pitch clockwise to the last page. With 26+ instruments,
+     page 6 is purple. A test stick with 31+ files in one bank shows page 7 as white, blinking slowly.
+  4. Revert, if needed: uf2_4's `neb_update.zip` (`firmware/dist/v2_1_2_uf2_4/`).
+- **Tests:** 89 pass (logic and build). The new tests are `test_no_cap`, `test_page_light`, `test_blink`, and
+  `TestSelector.test_past_25`: 40 Pd patches, real controlhandler + ui; page 6 purple, page 7 white blinking, the
+  Freeze button on page 8 loads `40_p`.
+- Not compiled with Python 2 (none on the PC); plain Python 2, ASCII, `int`/`%`/`min`/`max` only.
+- `neb_update.zip` sha256 `9c503704edbda95d425bd9daac717c87ca0d54c66ec12e54eae8a5ce5ce49ccc`.
+
+The module ran uf2_4 before this.
 
 **Done 2026-11-30: uf2_4 (the stick's `radio/` folder) installed and working** (`neb_log.txt`: "Firmware updated to: v2_1_2_uf2_4", the five stations copied once, Radio played them). For sc_radio (`docs/SC_RADIO.md`).
 It adds `stickfolders.py` and one call in `fileloader.py` (plus the VERSION line): at every instrument load the
@@ -262,15 +281,15 @@ change set. The base is the unit's own tree (from the SD image), so `fwbuild` wr
   | Control | Action |
   |---|---|
   | Speed turn | Bank, as stock: CCW = your Csound instruments, middle = factory, CW = Pd patches (each sorted alphabetically) |
-  | **Pitch turn** | Page of five: 1–5, 6–10, 11–15, 16–20, 21–25. One detent per page (`sel_page_steps`), stops at the first and last page |
-  | **Pitch LEDs** | Page colour: white, orange, yellow, blue, green (the octave colours) |
+  | **Pitch turn** | Page of five: 1–5, 6–10, 11–15, … One detent per page (`sel_page_steps`), stops at the first and last page |
+  | **Pitch LEDs** | Page colour: white, orange, yellow, blue, green (the octave colours); uf2_5: purple for page 6, then the six again blinking slowly (7–12), then blinking fast (13+) |
   | **The five buttons** | Left to right = the five patches on the page. A press **loads that patch at once** |
   | Pitch or Speed click | Leave without loading |
 
   - Button LEDs: lit = a patch is there, bright = the one running now, off = empty slot (a press does nothing).
   - The selector opens on the running instrument's page.
   - Decided by the owner (2026-11-10), replacing the first uf1 design (File = page, Pitch = cursor, Reset = load).
-  - Up to 25 files per bank are reachable.
+  - Up to 25 files per bank are reachable (uf1–uf2_4); uf2_5 has no limit.
   - File lists are re-read each time the selector opens, so new files on the stick show up without a reboot.
 - **Alt layer reset on every Pd patch load** (including a reload and the patch at boot). Every `*_alt` goes back to
   `defaultnebsettings.txt`: 0, except input gain `speed_alt` = 23 (0 dB). Alt knobs then need to move before they
@@ -626,3 +645,13 @@ How it works:
     65 logic tests and 15 build tests pass.
   - `neb_update.zip` sha256 `9543760a16a37cd3d4555e8f91647e64f6c39adeff89ef9943eb7fee3a2717e4`.
   - **Installed 2026-11-19; the owner: "That work great".**
+- 2026-11-30: **uf2_4: the stick's `radio/` folder** (see the top of this page). Installed and working.
+- 2026-12-06: **uf2_5: no 25-instrument limit per bank.** The Csound user bank was full (25/25: tangle took the
+  slot of a parked instrument). The owner asked to remove the limit and picked the page lights from three options
+  (purple, then blinking; a second lap on one light; or just 30 with purple).
+  - The cap was `instrpager.MAX_FILES = 25`, nothing else: one instrument is compiled per orchestra
+    (`conductor.generate_orc`), `filehandler` lists every file, and the stored index is absolute.
+  - `instrpager.pageLight(page)` gives (colour, blink): colour = page % 6 in the octave order (`ui.py`
+    `colororder`), blink = steady / slow / fast for laps 1 / 2 / 3+. `blinkOn()` gives 1 Hz and 4 Hz, half on.
+  - `tools/stick_manifest.py` prints the same lights and notes that past 25 needs uf2_5.
+  - 89 tests pass; `neb_update.zip` sha256 `9c503704edbda95d425bd9daac717c87ca0d54c66ec12e54eae8a5ce5ce49ccc`.

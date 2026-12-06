@@ -13,7 +13,8 @@ start.
 2. **Turn Speed** to pick the bank: anticlockwise = **Csound user** (left light), middle = **factory** (both
    lights), clockwise = **Pd** (right light green), clockwise again = **SuperCollider** (right light **blue**).
 3. **Turn Pitch** to pick the page of five. The Pitch light shows the page: white = 1–5, orange = 6–10, yellow =
-   11–15, blue = 16–20, green = 21–25.
+   11–15, blue = 16–20, green = 21–25, purple = 26–30. After that the six colours come round again with the
+   lights **blinking slowly** (31–60), then **blinking fast** (61 on). There's no limit per bank (firmware uf2_5).
 4. **Lit buttons** have an instrument; the bright one is running. **Press one** and it loads straight away.
 5. Pitch or Speed **click** leaves without loading.
 

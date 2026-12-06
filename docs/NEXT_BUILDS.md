@@ -59,7 +59,8 @@ file brings the status up to date and gives you the build queue.
   the two mono ones. Decisions: docs/AVALANCHE_LATTICE.md, docs/HORIZON_PRISM.md.
   - **The Csound user bank is full (25 of 25).** `999_fw_backup` was parked in the stick's `parked/` folder, which
     the selector doesn't scan, so Pearls stayed in reach. The next Csound build needs a decision: take something
-    off, or give the firmware a sixth page.
+    off, or give the firmware a sixth page. **Solved 2026-12-06 by firmware uf2_5:** no limit per bank
+    (docs/FIRMWARE.md). Parked instruments can come back once it's installed.
   - Found on the way: a tap past the delay buffer segfaults 6.18 mid-render, yet leaves a valid, shorter WAV, so
     every sweep now checks its length. `alpass` takes a ring time, not a coefficient. `follow2`'s release is a
     60 dB time.

@@ -766,10 +766,13 @@ class UserInterface(object):
             self.set_rgb("pitch_neg", tempc.red(), tempc.green(), tempc.blue(), neg_bright)
             self.set_rgb("pitch_pos", tempc.red(), tempc.green(), tempc.blue(), pos_bright)
         elif mode == "instr selector":
-            # uf1: page colour, in the octave order (1-5 white, 6-10 orange, 11-15 yellow, 16-20 blue, 21-25 green)
-            tempc = colororder[self.pager.page % 5]
-            self.set_rgb("pitch_neg", tempc.red(), tempc.green(), tempc.blue(), 1.0)
-            self.set_rgb("pitch_pos", tempc.red(), tempc.green(), tempc.blue(), 1.0)
+            # uf1: page colour, in the octave order (1-5 white, 6-10 orange, 11-15 yellow, 16-20 blue, 21-25 green).
+            # uf2_5: page 6 (26-30) purple; pages 7-12 the six colours blinking slowly, 13 on blinking fast.
+            colour, blink = instrpager.pageLight(self.pager.page)
+            tempc = colororder[colour]
+            bright = 1.0 if instrpager.blinkOn(blink, self.now) else 0.0
+            self.set_rgb("pitch_neg", tempc.red(), tempc.green(), tempc.blue(), bright)
+            self.set_rgb("pitch_pos", tempc.red(), tempc.green(), tempc.blue(), bright)
         else:
             pass
             

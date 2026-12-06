@@ -1,11 +1,15 @@
 # Paged instrument selector logic (uf1). Pure logic, no hardware: ui.py drives it and draws the LEDs.
 # Python 2 and 3 compatible so it can be unit-tested off the module.
 #
-# A bank holds up to MAX_FILES instruments in pages of PAGE_SIZE. The five buttons are the five slots of the page:
+# A bank holds any number of instruments in pages of PAGE_SIZE. The five buttons are the five slots of the page:
 #   Pitch turn   -> page (clamped at both ends; ui.py sets the detents per page)
 #   button press -> load the instrument in that slot, if there is one (ui.py)
+# uf2_5: no cap (uf1-uf2_4 stopped at 25). The Pitch lights show the page with pageLight().
 PAGE_SIZE = 5
-MAX_FILES = 25
+NUM_COLOURS = 6     # the octave colours: white, orange, yellow, blue, green, purple (ui.py colororder)
+BLINK_STEADY = 0
+BLINK_SLOW = 1
+BLINK_FAST = 2
 
 LED_CURRENT = 1.0   # the instrument that is running
 LED_FILE = 0.3      # another instrument on this page
@@ -19,7 +23,7 @@ class InstrPager(object):
         self.setCount(count)
 
     def setCount(self, count):
-        self.count = max(0, min(int(count), MAX_FILES))
+        self.count = max(0, int(count))
         self.clamp()
 
     def numPages(self):
@@ -73,3 +77,19 @@ class InstrPager(object):
             else:
                 values.append(LED_FILE)
         return values
+
+
+def pageLight(page):
+    """(colour index 0-5, blink) for the Pitch lights on `page` (0-based). Pages 1-6 are steady white, orange,
+    yellow, blue, green, purple; 7-12 the same colours blinking slowly; 13 on blinking fast (uf2_5, owner's pick)."""
+    page = max(0, int(page))
+    return page % NUM_COLOURS, min(page // NUM_COLOURS, BLINK_FAST)
+
+
+def blinkOn(blink, now_ms):
+    """Whether a light with this blink setting is lit at time `now_ms`: slow = 1 Hz, fast = 4 Hz, half on."""
+    if blink == BLINK_SLOW:
+        return (int(now_ms) % 1000) < 500
+    if blink == BLINK_FAST:
+        return (int(now_ms) % 250) < 125
+    return True

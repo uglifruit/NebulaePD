@@ -61,20 +61,35 @@ class TestSyntax(unittest.TestCase):
 
 class TestPager(unittest.TestCase):
     def test_pages_clamp(self):
-        for n, pages in [(0, 1), (3, 1), (5, 1), (7, 2), (25, 5), (30, 5)]:
+        for n, pages in [(0, 1), (3, 1), (5, 1), (7, 2), (25, 5), (30, 6), (31, 7), (63, 13)]:
             p = instrpager.InstrPager(n)
             self.assertEqual(p.numPages(), pages, n)
-            p.turn(10)
+            p.turn(100)
             self.assertEqual(p.page, pages - 1, n)              # clamped at the last page, no wrap
-            p.turn(-10)
+            p.turn(-100)
             self.assertEqual(p.page, 0, n)
 
-    def test_cap_25(self):
-        p = instrpager.InstrPager(30)
+    def test_no_cap(self):
+        # uf2_5: no 25 cap (uf1-uf2_4 showed page 1 for index 27 of 30)
+        p = instrpager.InstrPager(63)
         p.showIndex(27)
-        self.assertEqual(p.page, 0)                             # beyond the cap: page 1
-        p.showIndex(24)
-        self.assertEqual((p.page, p.slotIndex(4)), (4, 24))
+        self.assertEqual((p.page, p.slotIndex(2)), (5, 27))
+        p.showIndex(62)
+        self.assertEqual((p.page, p.slotIndex(2), p.slotIndex(3)), (12, 62, None))
+        self.assertEqual(p.leds(62), [0.3, 0.3, 1.0, 0.0, 0.0])
+
+    def test_page_light(self):
+        # pages 1-5 as before (white, orange, yellow, blue, green), 6 purple, 7-12 again blinking slowly, 13+ fast
+        self.assertEqual([instrpager.pageLight(i) for i in range(6)], [(i, 0) for i in range(6)])
+        self.assertEqual([instrpager.pageLight(i) for i in range(6, 12)], [(i, 1) for i in range(6)])
+        self.assertEqual([instrpager.pageLight(i) for i in (12, 17, 18, 40)], [(0, 2), (5, 2), (0, 2), (4, 2)])
+        self.assertEqual(instrpager.pageLight(-1), (0, 0))
+
+    def test_blink(self):
+        on = lambda b: [instrpager.blinkOn(b, t) for t in range(0, 2000, 125)]
+        self.assertEqual(on(0), [True] * 16)
+        self.assertEqual(on(1), [True] * 4 + [False] * 4 + [True] * 4 + [False] * 4)   # 1 Hz
+        self.assertEqual(on(2), [True, False] * 8)                                     # 4 Hz
 
     def test_slots_on_a_short_page(self):
         p = instrpager.InstrPager(7)
@@ -734,6 +749,31 @@ class TestSelector(unittest.TestCase):
         self.tick(2)
         self.assertEqual(self.ch.getInstrSelBank(), "puredata")
         self.assertEqual(self.ui.pager.page, 1)                      # back on the running patch's page
+
+    def test_past_25(self):
+        # uf2_5: 40 patches = 8 pages; page 6 purple, page 7 white blinking slowly; a button on page 8 loads it
+        for i in range(13, 41):
+            open(self.dirs["/home/alarm/pd/"] + "%02d_p.pd" % i, "w").close()
+        self.ch.enterInstrSelMode()
+        self.tick()
+        self.assertEqual(self.ui.pager.count, 40)
+        self.pitch_steps(16)                                         # page 2 -> page 6
+        self.assertEqual(self.ui.pager.page, 5)
+        self.assertEqual(self.pitch_colour(), (511, 0, 4095))        # purple
+        self.pitch_steps(4)
+        self.assertEqual(self.ui.pager.page, 6)
+        bright = []
+        for now in (100, 600):                                       # slow blink: lit, then dark
+            self.ui.now = now
+            self.ui.set_pitch_leds("instr selector")
+            bright.append(py2shim.FakeLedDriver.last.rgb["pitch_pos"][3])
+        self.assertEqual(self.pitch_colour(), (4095, 4095, 4095))    # white again, blinking
+        self.assertEqual(bright, [1.0, 0.0])
+        self.pitch_steps(12)
+        self.assertEqual(self.ui.pager.page, 7)                      # clamped at page 8 (36-40)
+        self.press("freeze_instr")
+        self.assertTrue(self.ui.getReloadRequest())
+        self.assertEqual(self.ui.getNewInstr(), "40_p")
 
     def test_new_files_appear_on_open(self):
         open(self.dirs["/home/alarm/pd/"] + "13_new.pd", "w").close()
