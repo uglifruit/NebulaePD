@@ -94,6 +94,26 @@ design follows the standard Benjolin architecture.
 - The rebuilt manual PDF (122 pages, guide on pp. 86-87) and a fresh `nebulae_banks.txt` are on the stick too.
 - After eject and re-plug, `tools/stick_verify.py` found 0 bad files.
 - Committed and pushed. The owner called it done.
+- **Hardware (owner, 2026-12-05):** "sounds great", the filter "is really working well", and the gate out pinging
+  filters is "a nice addition".
+
+## Patching ideas and sound recipes (2026-12-05)
+The owner asked for example patches per output mode and recipes from audio-rate metal to slow bleeps and organic
+bloops. Both are in the guide (`17ii_tangle.md`). Every recipe was rendered and measured with
+`tools/tangle_recipes.py` (WAVs in `firmware/dist/tangle_sim/recipe_*.wav`).
+- **Metal and clang are inharmonic:** 8-33 % of the strongest peaks fall on a harmonic series, against 100 % for a
+  plain tone.
+- **Pings:** bloops and bleeps are pings with real silence between them (down to −60 to −107 dB). The occasional
+  version leaves 0.5-1 s gaps.
+- **Self-clock:** with the gate out in Reset, the gate rises every 2.1 s.
+- **What didn't work:** a slow clock with the filter mostly shut and Blend opening it does *not* make bleeps. Slow
+  OSC2 sweeps the PWM's duty, and that slow movement passes the low-pass, so the sound never stops. What works is
+  the Benjolin's own trick: OSC1 at the bottom of Pitch, so that each pulse edge pings a band-pass filter set just
+  below self-oscillation (Overlap ≈ 0.86-0.88).
+- **The knob alone gives several pings a second.** OSC1's lowest is 16 Hz, down to about 3 Hz on low register
+  values with Start full. Truly occasional pings need Pitch pulled down by CV, or the gate out.
+- **The outputs can't carry slow control voltages.** The DC blocker is about a 4 Hz high-pass, so Dual and Digital
+  can't serve as LFOs or a stepped CV. The guide says so.
 
 ## Hardware questions (if anything turns up)
 - **The gate output:** does it follow the register at slow clocks (Speed anticlockwise), and stay clean with Freeze?
