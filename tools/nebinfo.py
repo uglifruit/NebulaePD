@@ -480,7 +480,7 @@ def main():
         bad = []
         for fn, text in sorted(files.items()):
             p = os.path.join(OUT, fn)
-            if not os.path.isfile(p) or open(p, encoding="utf-8", newline="").read() != text:
+            if not os.path.isfile(p) or open(p, encoding="utf-8").read() != text:     # any line endings
                 bad.append("differs or missing: " + fn)
         bad += ["not from a guide: " + fn for fn in sorted(have - set(files))]
         for b in bad:
