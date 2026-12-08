@@ -28,10 +28,11 @@ decides when (the screen adaptor is on order).
 - **Test:** the TV on before the module; the display should come up at the first load with live rings; hold Source
   (the ALT view), hold Speed (the selector page), turn a held knob (the dot). `neb_log.txt` gets "uf2: display:
   started". Revert: uf2_5's `neb_update.zip`.
-- **Tests:** 92 logic (16 new: `TestDisplaySender`, `TestDisplayLaunch`, an end-to-end run of the real
+- **Tests:** 93 logic (17 new: `TestDisplaySender`, `TestDisplayLaunch`, an end-to-end run of the real
   controlhandler + ui + sender into the real display program, the import guard) and 15 build tests.
 - Not compiled with Python 2 (none on the PC); plain Python 2 constructs, ASCII.
-- `neb_update.zip` sha256 `008f91cb9db9c2cf049fafb6ea073ccb0693951afaad1825784155dd875f2168`.
+- `neb_update.zip` sha256 `daf34171a13e42aa08045ba91cd5632b90f72079416f53c8adb71f95958bb46c` (with the knob and CV
+  readings rounded to whole percent, so a still panel sends nothing).
 
 **Waiting: install uf2_5 (no 25-instrument limit per bank), built 2026-12-06.** The owner asked to remove the
 limit; the page lights are their pick from three options.

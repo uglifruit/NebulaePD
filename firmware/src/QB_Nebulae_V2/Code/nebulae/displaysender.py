@@ -5,6 +5,7 @@
 #   /fw/state  loading|running|failed at each load (event)
 #   /fw/layer  main|alt|selector
 #   /fw/main   24 floats: pitch speed start size density overlap window blend, each effective, knob, cv
+#              (knob and cv to whole percent; for Pitch and Speed "knob" is the encoder's part, cv = effective - knob)
 #   /fw/alt    16 floats: the same eight alt knobs, each effective, knob (alt Speed, the input gain 0..32, as 0..1)
 #   /fw/held   the knob waiting for pickup that was turned last ("" = none; the same rule as the LED guide)
 #   /fw/leds   5 floats: record file source reset freeze, the latch/LED state of the layer shown
@@ -66,7 +67,7 @@ def bundle(messages):
     return out
 
 
-def _num(chn, method, default=0.0):
+def _num(chn, method, default=0.0, places=3):
     fn = getattr(chn, method, None)
     if fn is None:
         return default
@@ -77,7 +78,7 @@ def _num(chn, method, default=0.0):
     if v is None or v is True or v is False:
         return default if v is None else float(v)
     try:
-        return round(float(v), 3)
+        return round(float(v), places)
     except (TypeError, ValueError):
         return default
 
@@ -133,11 +134,13 @@ class DisplaySend(object):
         main = []
         for k in KNOBS:
             c = ch.channeldict[k]
+            # the knob and the raw CV wobble by a step all the time: whole percent, so a still panel sends nothing
+            # (the effective value is steadied by the firmware's hysteresis; 3 places keep Pitch's semitones)
             eff = _num(c, "getValue")
-            pot = _num(c, "getPotValue", None)
+            pot = _num(c, "getPotValue", None, 2)
             if pot is None:                                   # the encoders (Pitch, Speed): their own part
                 pot = _num(c, "getStaticVal", eff)
-            main += [eff, pot, _num(c, "getCVValue")]
+            main += [eff, pot, _num(c, "getCVValue", 0.0, 2)]
         out.append(("/fw/main", main))
         alt = []
         for k in KNOBS:

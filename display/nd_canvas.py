@@ -36,6 +36,8 @@ class Canvas(object):
         self.dirty = []
         self.cache = {}
         self.grids = {}
+        self.arcs = {}             # CV arcs (bounded)
+        self.bands = {}
 
     # ---- basic
     def fill(self, x, y, w, h, colour):
@@ -51,6 +53,17 @@ class Canvas(object):
         if x1 <= x0 or y1 <= y0:
             return
         self.back[y0:y1, x0:x1] = tile[y0 - y:y1 - y, x0 - x:x1 - x]
+        self.mark(x0, y0, x1 - x0, y1 - y0)
+
+    def blit_masked(self, tile, mask, x, y):
+        """Copy only the pixels where mask is True (a ring band over a square tile that overlaps it)."""
+        x, y = int(x), int(y)
+        th, tw = tile.shape
+        x0, y0 = max(0, x), max(0, y)
+        x1, y1 = min(W, x + tw), min(H, y + th)
+        if x1 <= x0 or y1 <= y0:
+            return
+        np.copyto(self.back[y0:y1, x0:x1], tile[y0 - y:y1 - y, x0 - x:x1 - x], where=mask[y0 - y:y1 - y, x0 - x:x1 - x])
         self.mark(x0, y0, x1 - x0, y1 - y0)
 
     def mark(self, x, y, w, h):
@@ -144,6 +157,34 @@ class Canvas(object):
             y0, x0 = (size - th) // 2, (size - tw) // 2
             t[y0:y0 + th, x0:x0 + tw] = n
             self.cache[key] = t
+        return t
+
+    def band_tile(self, lo, hi, colour, bg, radius=46, width=4):
+        """(tile, mask): a thin arc on the ring's 270-degree sweep from value lo to hi (0..1; None = empty band), for the CV's part.
+        One array operation on a precomputed angle map; tiles kept in a bounded cache (a moving LFO makes many)."""
+        key = ("b", None if lo is None else int(round(lo * STEPS)), None if hi is None else int(round(hi * STEPS)),
+               colour, bg, radius, width)
+        t = self.arcs.get(key)
+        if t is not None:
+            return t
+        g = self.bands.get((colour, bg, radius, width))
+        if g is None:
+            r, ang, size = self._grid(radius)
+            cov = np.clip(width / 2.0 + 0.5 - np.abs(r - radius), 0.0, 1.0) * (ang <= 270.0)
+            idx = np.where(cov > 0, np.round(ang / 270.0 * STEPS), -1).astype(np.int16)
+            lit = blend((cov * 255).astype(np.uint8), colour, bg)
+            g = (idx, lit, np.uint16(rgb565(bg)), idx >= 0)
+            self.bands[(colour, bg, radius, width)] = g
+        idx, lit, blank, mask = g
+        if lo is None or hi is None:
+            t = np.zeros(idx.shape, dtype=np.uint16) + blank
+        else:
+            a, b = sorted((int(round(lo * STEPS)), int(round(hi * STEPS))))
+            t = np.where((idx >= a) & (idx <= b), lit, blank).astype(np.uint16)
+        if len(self.arcs) > 600:
+            self.arcs.clear()
+        t = (t, mask)
+        self.arcs[key] = t
         return t
 
     def dot_tile(self, colour, ring_colour, bg, r=6):

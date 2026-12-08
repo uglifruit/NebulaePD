@@ -269,6 +269,31 @@ class TestPages(unittest.TestCase):
                 save(fb, "10_failed_header.png")
         self.assertEqual(app.state.engine_state, "running")
 
+    def test_cv_arcs(self):
+        app, fb = app_for()
+        app.step(0.0)
+        page = app.knobs
+        st = app.state
+        st.main = {"pitch": (0.6 + 7 / 60.0, 0.6, 7 / 60.0), "speed": (0.5, 0.5, 0.004),
+                   "start": (0.65, 0.40, 0.25), "size": (0.40, 0.70, -0.30), "density": (0.302, 0.3, 0.002),
+                   "overlap": (0.5, 0.9, 0.1), "window": (1.0, 0.8, 0.5), "blend": (0.5, 0.5, 0.0)}
+        self.assertAlmostEqual(page.cv_part("pitch", "main", st)[0], 0.6)          # from the encoder's part
+        self.assertEqual(page.cv_part("start", "main", st), (0.40, 0.65))
+        self.assertEqual(page.cv_part("size", "main", st), (0.70, 0.40))            # CV taking away
+        self.assertIsNone(page.cv_part("density", "main", st))                       # noise: no arc
+        self.assertIsNone(page.cv_part("speed", "main", st))
+        self.assertIsNone(page.cv_part("start", "alt", st))                          # alt knobs take no CV
+        self.assertEqual(page.cv_part("window", "main", st), (0.8, 1.0))             # clipped at the top
+        st.held = "overlap"                                                          # waiting for pickup:
+        self.assertAlmostEqual(page.cv_part("overlap", "main", st)[0], 0.4)          # from the held value
+        packets(app.state, 2.0)
+        app.step(2.0)
+        args = [float(x) for k in nd_status.KNOBS for x in {"start": (0.65, 0.40, 0.25)}.get(k, (0.5, 0.5, 0.0))]
+        app.state.apply(nd_status.parse(nd_status.message("/fw/main", *args)), now=2.1)
+        app.step(2.1)
+        save(fb, "11_cv_arcs.png")
+        self.assertEqual(app.knobs.shown["start"][3], (40, 65))
+
     def test_other_screen_sizes(self):
         for w, h, bpp in ((1920, 1080, 16), (800, 480, 32), (1280, 720, 16)):
             app, fb = app_for(fb=nd_fb.ArrayFB(w, h, bpp))

@@ -1774,6 +1774,24 @@ class TestDisplaySender(unittest.TestCase):
         self.assertIn("displaysender.get().event(", body)                  # not itself
         self.assertEqual(src.count("displaysender.get()"), 1)              # every other call goes through it
 
+    def test_a_still_panel_sends_nothing(self):
+        # the pot and the raw CV wobble by a step: rounded to whole percent, they don't make packets
+        start = self.ch.channeldict["start"]
+        wobble = [0.401, 0.402, 0.399, 0.4]
+        cvs = [0.001, -0.002, 0.0, 0.002]
+        start.getPotValue = lambda: wobble[0]
+        start.getCVValue = lambda: cvs[0]
+        self.s.tick(self.ch, self.ui)
+        self.s.got()
+        for i in range(1, 4):
+            wobble[0], cvs[0] = wobble[i], cvs[i]
+            self.s.t += 0.15
+            self.assertEqual(self.s.tick(self.ch, self.ui), 0)
+        start.getCVValue = lambda: 0.25                                    # a real CV: sent
+        self.s.t += 0.15
+        self.s.tick(self.ch, self.ui)
+        self.assertEqual(self.s.got()["/fw/main"][2 * 3 + 2], 0.25)       # start = 3rd knob, its cv
+
 class TestDisplayLaunch(unittest.TestCase):
     def setUp(self):
         self.usb = tempfile.mkdtemp()

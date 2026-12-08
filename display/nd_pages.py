@@ -17,12 +17,14 @@ DIM = (128, 136, 146)
 FAINT = (88, 95, 104)
 MAIN = (62, 196, 255)
 ALT = (255, 167, 51)
+CV = (120, 230, 120)       # the CV's part of a knob's value (the outer arc)
+CV_MIN = 0.015             # a smaller CV part is noise: no arc
 EDGE = (66, 74, 84)
 W, H = 1024, 600
 HEADER = 58
 RING = 36
 # (knob, ring centre x, ring centre y, label width): the panel's arrangement, three columns
-KNOBS = [("speed", 430, 100, 230),
+KNOBS = [("speed", 430, 108, 230),
          ("start", 52, 190, 220), ("size", 770, 190, 190),
          ("density", 52, 300, 220), ("pitch", 430, 300, 230), ("overlap", 770, 300, 190),
          ("blend", 240, 410, 220), ("window", 600, 410, 300)]
@@ -153,14 +155,38 @@ class KnobPage(object):
         small = state.main.get(knob) if layer == "alt" else state.alt.get(knob)
         return (big[0] if big else None), (big[1] if big else None), (small[0] if small else None)
 
+    def cv_part(self, knob, layer, state):
+        """(from, to) of the CV's part of a main knob's value, or None (no CV, or the alt layer: alt knobs take no CV).
+        Pitch and Speed: from the encoder's own part to the value. The pots: the value minus the CV, so a knob
+        waiting for pickup measures from its held value, not from where the pot is."""
+        if layer != "main":
+            return None
+        m = state.main.get(knob)
+        if not m:
+            return None
+        eff, pot, cv = m
+        if knob in ("pitch", "speed"):
+            base = pot
+        elif state.held == knob:
+            base = eff - cv
+        else:
+            base = pot
+        base = max(0.0, min(1.0, base))
+        top = max(0.0, min(1.0, eff))
+        if abs(top - base) < CV_MIN:
+            return None
+        return base, top
+
     def knob_ring(self, info, layer, knob, cx, cy, state, force=False):
-        """The ring and its number; the caption above the label only when the pickup state changes."""
+        """The ring and its number; the CV arc around it; the caption above the label when the pickup state changes."""
         c = self.c
         v, pot, _ = self.values(layer, knob, state)
         lab = info.label(layer, knob)
         colour = self.colours(layer)[0] if lab != NOT_USED else FAINT
         held = state.held == knob and pot is not None and v is not None and abs(pot - v) > 0.01
-        key = (None if v is None else int(round(v * 100)), colour, int(round(pot * 100)) if held else None)
+        cv = self.cv_part(knob, layer, state)
+        cvq = None if cv is None else (int(round(cv[0] * 100)), int(round(cv[1] * 100)))
+        key = (None if v is None else int(round(v * 100)), colour, int(round(pot * 100)) if held else None, cvq)
         old = self.shown.get(knob)
         if not force and old == key:
             return
@@ -169,6 +195,14 @@ class KnobPage(object):
         tile = c.ring_with_text(v, colour, TRACK, BG, "bold19", value_text(knob, v, layer), TEXT, RING, 7, bipolar)
         size = tile.shape[0]
         c.blit(tile, cx - size // 2, cy - size // 2)
+        if cv is not None or force or (old is not None and old[3] is not None):
+            band, mask = c.band_tile(cv[0] if cv else None, cv[1] if cv else None, CV, BG, RING + 10, 4)
+            size = band.shape[0]
+            c.blit_masked(band, mask, cx - size // 2, cy - size // 2)
+        if cv is not None:                                     # a tick where the knob itself is
+            x, y = c.on_ring(cx, cy, RING + 10, cv[0])
+            d = c.dot_tile(TEXT, TEXT, BG, 3)
+            c.blit(d, x - d.shape[1] // 2, y - d.shape[0] // 2)
         if held:
             x, y = c.on_ring(cx, cy, RING, pot)
             d = c.dot_tile(BG, TEXT, BG)
@@ -176,8 +210,8 @@ class KnobPage(object):
         was_held = old is not None and old[2] is not None
         if force or held != was_held:
             cap = knob.upper() + (u"   turn to pick up \u25c2" if held else u"")
-            c.fill(cx + RING + 14, cy - 42, 260, 18, BG)
-            c.text("reg14", cap, cx + RING + 14, cy - 42, TEXT if held else DIM, BG)
+            c.fill(cx + RING + 18, cy - 42, 260, 18, BG)
+            c.text("reg14", cap, cx + RING + 18, cy - 42, TEXT if held else DIM, BG)
 
     def knob_text(self, info, layer, knob, cx, cy, lw, state):
         """Label (large) and the other layer's label (small): drawn once per page; numbers by knob_small."""
@@ -186,10 +220,10 @@ class KnobPage(object):
         lines = c.fonts["bold22"].fit(lab, lw, 2)
         y = cy - 22
         for ln in lines:
-            c.text("bold22", ln, cx + RING + 14, y, FAINT if lab == NOT_USED else TEXT, BG)
+            c.text("bold22", ln, cx + RING + 18, y, FAINT if lab == NOT_USED else TEXT, BG)
             y += 25
         y = max(y + 2, cy + 20)
-        x = cx + RING + 14
+        x = cx + RING + 18
         other = "main" if layer == "alt" else "alt"
         slab = info.label(other, knob)
         if slab:

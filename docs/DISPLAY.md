@@ -235,6 +235,11 @@ corrects one point it missed (§2.2).
   - the value in a ring (0–100; Pitch in semitones from the click, Speed ± round the centre);
   - the other layer's meaning and value, small.
   - A knob waiting for pickup shows the physical knob as a dot on the ring ("turn to pick up").
+  - **The CV arc** (2026-12-08): a thin green arc outside the ring shows the CV's part of the value, from where the
+    knob is set (a white dot) to the value the instrument gets; nothing with no CV. Pitch and Speed measure from
+    the encoder's part (Pitch's arc is semitones), a knob waiting for pickup from its held value. Main layer only
+    (alt knobs take no CV). It moves at the status rate (10 Hz): slow LFOs and envelopes look smooth, faster ones
+    jump but show their depth. `firmware/dist/display_sim/11_cv_arcs.png`.
 - **Holding Source swaps the layers:** alt large in orange, main small in blue. The values come from the firmware's
   status sender (§5.2).
 - **Bottom:** the five buttons in panel order with their current meaning, and the panel map's small print under
