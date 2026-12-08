@@ -83,7 +83,8 @@ class TestContent(unittest.TestCase):
 
     def test_nicknames(self):
         self.assertEqual(load("tangle")["nickname"], "BENJOLIN")         # display/nicknames.txt
-        self.assertEqual(load("sc_west")["nickname"], "SC WEST")         # default: the name in capitals
+        self.assertEqual(load("lattice")["nickname"], "PLEXIPHON")       # what it is modelled on
+        self.assertEqual(load("durm")["nickname"], "DURM")               # not listed: the name in capitals
         self.assertEqual(load("veil")["alt"]["speed"][0], "Input gain")
 
     def test_resonator_alt_and_bold_labels(self):
@@ -96,7 +97,14 @@ class TestContent(unittest.TestCase):
     def test_button_rows(self):
         self.assertEqual(load("gloop")["alt"]["record"][0], "CLEAR")
         self.assertEqual(load("gloop")["main"]["freeze"][0], "HEAD bit2")       # not "(hold Source = alt layer)"
-        self.assertEqual(load("prism")["main"]["file"][0], "SCALE (11)")         # two label lines
+        pr = load("prism")
+        self.assertEqual(pr["main"]["record"][0], "SCALE ROTATION")              # two label lines
+        self.assertEqual(pr["main"]["file"][0], "SCALE")                         # "(11)" under it is a note
+        self.assertEqual(pr["extra_main"]["file.note"], "11")
+        la = load("lattice")
+        self.assertEqual(la["main"]["freeze"][0], "SEND")
+        self.assertEqual(la["extra_main"]["freeze.note"], "held: nothing new goes in")   # across two lines
+        self.assertEqual(load("plates")["extra_main"]["record.note"], "hold")
         av = load("avalon")
         self.assertEqual(av["main"]["record"][0], "NO MORPH Y")                  # a word up to the next bracket
         self.assertEqual(av["main"]["file"][0], "NEXT BANK")

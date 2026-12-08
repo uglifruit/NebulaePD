@@ -1,4 +1,67 @@
-# Nicknames for the companion display's title: [BENJOLIN] instead of tangle.
+# Nicknames for the companion display's title: [BENJOLIN] above "tangle · Csound".
 # Yours to edit: one "name = NICKNAME" per line (the name as in display/info, e.g. tangle, gloop, sc_west).
 # Instruments not listed show their own name in capitals. After editing, run: python tools/nebinfo.py
-tangle = BENJOLIN
+# Owner's choice (2026-12-08): what each one is modelled on, to decode the names. Where a guide names no model,
+# the nickname says what it is instead (marked "what it is"), so nothing claims an inspiration the guide doesn't.
+
+# --- modelled on (the guide's "Inspired by" / "after") ---
+tangle = BENJOLIN               # Rob Hordijk's Benjolin
+veil = VHIKK X                  # Forge TME Vhikk X
+plates = LYRA-8                 # SOMA Laboratory Lyra-8
+register = MONOS                # Hikari Instruments Monos
+hex = STREGA                    # Make Noise Strega
+cauldron = BRUXA                # Make Noise Bruxa
+quartet = ELMYRA 2              # Neutral Labs Elmyra 2
+somnus = ONEIROI                # Befaco Oneiroi
+avalanche = TABOR               # Jolin Lab Tabor
+lattice = PLEXIPHON             # Make Noise Soundhack Plexiphon
+horizon = DARK MATTER           # Bastl / Casper Electronics Dark Matter
+prism = SMR                     # 4ms Spectral Multiband Resonator
+radiate = QPAS                  # Make Noise QPAS
+gurdy = HURDY-GURDY             # the medieval instrument
+tanpura = TANPURA               # the Indian drone lute
+gloop = GLOOP                   # Cutlasses Gloop (E_echo on the stick)
+glitch = WORKSHOP GLITCH        # Music Thing Workshop Computer program 57 (yours)
+spectral = SPECTRAL CLOUDS      # Spectral Clouds / WorkshopSpectral
+topo = GRIDS                    # Mutable Instruments Grids
+topokits = GRIDS KITS           # Grids, through topo, playing your sample kits
+resonator = ECHON               # Morphor ECHON
+pearls = BEADS                  # Mutable Instruments Beads (XponentOneAudio's port)
+avalon = TERRARIUM              # Synthesis Technology E350 / E352 (Ian Hoogeboom's instrument)
+
+# --- what it is (no model named in the guide) ---
+stretch = TIME STRETCH
+morph = CROSS-SYNTH
+scan = SCANNED SYNTH
+pulsar = PULSAR SYNTH
+chorale = CHOIR
+shimmer = SHIMMER REVERB
+chop = SLICER
+vocoder = VOCODER
+shift = FREQ SHIFTER
+partials = ADDITIVE ORGAN
+bounce = BOUNCING BALL
+bt_storyteller = STORYTELLER
+sc_drift = DRONE PAD
+sc_strike = PLUCKED STRING
+sc_cloud = GRAIN CLOUD
+sc_pattern = GENERATIVE SEQ
+sc_follow = HARMONISER
+sc_mosaic = MOSAIC
+sc_space = DELAY REVERB
+sc_swarm = OSC SWARM
+sc_snap = SCALE SNAP
+sc_radio = RADIO
+sc_series = INFINITY SERIES
+sc_west = WEST COAST
+
+# --- Qu-Bit's factory instruments ---
+a_granularlooper = GRANULAR LOOPER
+b_oneshot = SAMPLE PLAYER
+c_synth = SYNTH VOICE
+d_effects = DELAY + REVERB
+e_testio = TEST I/O
+
+# --- other people's instruments: their own names (no line needed: durm, plasma_membrane, reconetc,
+#     rhythmic_chords, bowed_drone, mars_affects, realms) ---
+reconetc = RECONETC!

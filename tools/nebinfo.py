@@ -246,6 +246,8 @@ def panel_labels(code):
         if len(brackets) < 3:
             continue
         rows = {"main": {}, "alt": {}}
+        notes = {}                 # main-layer text under a label: "(hold)", "off/inv/ tandem" -> record.note
+        open_paren = {}
         for j in range(i + 1, min(i + 4, len(code))):
             row = code[j]
             # end of the labels; "out L = ..." lines are jack notes ("(hold Source = alt layer)" is not)
@@ -274,12 +276,25 @@ def panel_labels(code):
                     label = label[4:].strip()
                 elif label.startswith("(") and not prev_row_has(rows[layer], k):
                     label = ""                     # "(ext clock in, see alt)": a note under the button
-                if label and label not in ("-", "--"):
-                    prev = rows[layer].get(k)
-                    rows[layer][k] = (prev + " " + label) if prev else label
+                if not label or label in ("-", "--"):
+                    continue
+                if layer == "main" and rows["main"].get(k) and (
+                        open_paren.get(k) or label.startswith("(") or label[0].islower()):
+                    # a lower-case or bracketed line under a label is a note about it, not more label (labels
+                    # are capitals): "PAIR 1" + "(hold)", "SKEW" + "off/inv/" "tandem", "SEND" + "(held: ...)"
+                    notes[k] = (notes[k] + " " + label) if k in notes else label
+                    open_paren[k] = notes[k].count("(") > notes[k].count(")")
+                    continue
+                prev = rows[layer].get(k)
+                rows[layer][k] = (prev + " " + label) if prev else label
         for layer in rows:
             for k, label in rows[layer].items():
                 out.setdefault((layer, NAMES[brackets[k][1]]), short(label, []))
+        for k, note in notes.items():
+            note = note.strip()
+            if note.startswith("(") and note.endswith(")"):
+                note = note[1:-1]
+            out.setdefault(("main", NAMES[brackets[k][1]], "note"), short(note, []))
         break
     return out
 
@@ -332,7 +347,10 @@ def parse(text):
             about_open = data["about"].endswith(":")
         elif b[0] == "code":
             for k, v in panel_labels(b[1]).items():
-                data["labels"].setdefault(k, v)
+                if len(k) == 3:                      # (layer, button, "note")
+                    data["extra"].setdefault(k, v)
+                else:
+                    data["labels"].setdefault(k, v)
         elif b[0] == "table":
             header, rows = b[1], b[2]
             heads = [plain(h).lower() for h in header]
@@ -410,7 +428,7 @@ def map_text(key, engine, bank, aliases, src, data):
             if label and re.match(r"^(the nebulae's |audio )?input gain$", label, re.I):
                 label = "Input gain"           # alt Speed on most instruments: the firmware's own setting
             lines.append("%s = %s | %s" % (c, clean(label or ""), clean(desc)))
-            for extra in ("default", "led", "values"):
+            for extra in ("note", "default", "led", "values"):
                 v = data["extra"].get((layer, c, extra))
                 if v:
                     lines.append("%s.%s = %s" % (c, extra, clean(v)))

@@ -64,7 +64,8 @@ start.default = medium
 - Controls: `pitch speed start size density overlap window blend record file source reset freeze`, plus `eol`.
 - `label | description`. The label is the panel map's name where the guide has one, otherwise the start of the
   description.
-- Extras: `.default`, `.led`, `.values`. The values give names to the numbers an instrument sends back
+- Extras: `.note` (the small print under a button in the panel map: "hold", "on/off"), `.default`, `.led`,
+  `.values`. The values give names to the numbers an instrument sends back
   (`/display/file 2` = Overtone stack, DISPLAY.md §5.5).
 - `#` starts a comment.
 - `display/infofiles.py` reads it. It is plain Python 2/3 for the module, and keeps unknown keys, so the format can

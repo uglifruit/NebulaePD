@@ -120,8 +120,13 @@ def render(key, nick, pos, alt_held, seed, lit, pickup):
     # header
     d.rectangle((0, 0, W, 58), fill=BAR)
     title = "[%s]" % nick
-    d.text((18, 8), title, font=F_NICK, fill=TEXT)
-    bx = 18 + d.textlength(title, font=F_NICK) + 16
+    fn = F_NICK
+    for size in (36, 32, 28, 24):             # a long nickname shrinks to fit the header
+        fn = font("DejaVuSansCondensed-Bold.ttf", size)
+        if d.textlength(title, font=fn) <= 430:
+            break
+    d.text((18, 29 - size * 0.6), title, font=fn, fill=TEXT)
+    bx = 18 + d.textlength(title, font=fn) + 16
     badge = "ALT  (Source held)" if alt_held else "MAIN"
     bw = d.textlength(badge, font=F_BADGE) + 20
     d.rounded_rectangle((bx, 17, bx + bw, 43), radius=12, fill=colour)
@@ -136,6 +141,8 @@ def render(key, nick, pos, alt_held, seed, lit, pickup):
         lab, _ = m[big].get(c, ("", ""))
         if not lab:
             lab = "(not used)" if c in m[small] or m[big] else c
+        if lab.lower() in ("not used", "(not used)"):
+            lab = "(not used)"
         slab = m[small].get(c, ("—", ""))[0]
         held = pickup == c
         ring(d, cx, cy, bigvals[c], colour if lab != "(not used)" else FAINT, bipolar=(c == "speed" and big == "main"),
@@ -165,11 +172,15 @@ def render(key, nick, pos, alt_held, seed, lit, pickup):
         d.rounded_rectangle((x0, top, x0 + bw, H - 14), radius=10,
                             fill=TEXT if on else BAR, outline=BUTTON_EDGE, width=2)
         d.text((x0 + 12, top + 7), b.upper(), font=F_CAP, fill=BG if on else DIM)
-        lines = fit_lines(d, lab or "—", F_BTN, bw - 24, 2)
-        y = top + 28 if len(lines) == 2 else top + 38
+        note = m["extra_main"].get(b + ".note", "") if not alt_held or b not in m["alt"] else ""
+        lines = fit_lines(d, lab or "—", F_BTN, bw - 24, 1 if note else 2)
+        y = top + 28 if len(lines) == 2 or note else top + 38
         for ln in lines:
             d.text((x0 + 12, y), ln, font=F_BTN, fill=BG if on else (TEXT if lab else FAINT))
             y += 25
+        if note:
+            d.text((x0 + 12, y + 2), fit_lines(d, note, F_SMALL, bw - 24, 1)[0], font=F_SMALL,
+                   fill=BG if on else DIM)
     return img
 
 

@@ -216,7 +216,10 @@ corrects one point it missed (§2.2).
 ![the same with Source held](img/display_tangle_alt.png)
 
 - **Top:**
-  - `[NICKNAME]`, from `display/nicknames.txt` (the owner's; `tangle = BENJOLIN`), else the name in capitals;
+  - `[NICKNAME]`, from `display/nicknames.txt` (the owner's). The owner chose (2026-12-08) to name each instrument
+    after what it is modelled on, to decode the names: tangle = BENJOLIN, lattice = PLEXIPHON, veil = VHIKK X.
+    Where a guide names no model, the nickname says what it is (stretch = TIME STRETCH). Other people's instruments
+    keep their own names;
   - a MAIN / ALT badge;
   - the instrument and engine, small;
   - the selector position on the right, `CS-5-4` = bank, page, button.
@@ -228,11 +231,15 @@ corrects one point it missed (§2.2).
   - A knob waiting for pickup shows the physical knob as a dot on the ring ("turn to pick up").
 - **Holding Source swaps the layers:** alt large in orange, main small in blue. The values come from the firmware's
   status sender (§5.2).
-- **Bottom:** the five buttons in panel order with their current meaning. A lit button is filled (its LED state).
+- **Bottom:** the five buttons in panel order with their current meaning, and the panel map's small print under
+  it (`.note`: "hold", "on/off", "empty"). A lit button is filled (its LED state).
 - **Help page:** the instrument's combos and resets first, then the guide.
 - **Mock-ups:** `python tools/display_mock.py <name> --pos CS-5-4 [--alt]` draws one from the real map file with
   made-up values (the module will draw the same layout in its own renderer). `docs/img/display_gloop.png` is a
-  long-label test.
+  long-label test; `display_lattice.png` shows button notes and an unused knob.
+- **CPU (benchmarked 2026-12-08 on the PC, scaled to the Pi):** see §6. The look costs little because nothing is
+  drawn at run time: every ring value, label and button is pre-rendered once per instrument load into opaque tiles
+  (the background is one flat colour, so no blending), and a change is one tile copy into the framebuffer.
 
 ### 5.5 Instrument state feedback (optional, per instrument)
 - **Protocol:** OSC `/display/<key> <number or string>` to UDP `127.0.0.1:3100`, sent when a state changes (and
@@ -275,7 +282,7 @@ corrects one point it missed (§2.2).
 ## 6. Risks
 | Risk | Size | Handling |
 |---|---|---|
-| CPU taken from audio | low | `SCHED_IDLE` + core 3 + dirty rectangles; D1 measures it under audio |
+| CPU taken from audio | low | `SCHED_IDLE` + core 3 + pre-rendered tiles. PC benchmark (i7-7600U) of the knob page drawn that way: an idle 10 Hz tick (packet in, nothing moved) 0.06 ms, all eight knobs moving 0.24 ms, a full redraw (Source pressed) 0.75 ms. At ~15× slower on the Pi's Python 2: about 1 % of one core idle (mostly parsing the packet, less with one compact message), 3–4 % with every knob moving, 11 ms per layer swap. D1 measures the real figure |
 | Memory bandwidth (the display scanning out the framebuffer) | negligible | done by the GPU's display hardware (~70 MB/s at 1024×600×60 Hz), not the CPU |
 | Display program crashes or hangs | none for audio | separate process; systemd restarts it; the firmware never waits on it |
 | Status sender bug in the firmware | low | read-only on cached values, wrapped in try/except, throttled; covered by `firmware/tests` plus a timing test |
