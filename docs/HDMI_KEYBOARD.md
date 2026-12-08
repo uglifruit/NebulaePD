@@ -1,5 +1,10 @@
 # HDMI out and keyboard in: feasibility study (visualiser, tracker, live coding)
 
+> **2026-12-08:** the companion-display study ([`DISPLAY.md`](DISPLAY.md)) takes the display side further: the
+> selector, help, parameters and visualiser, the firmware status sender, and choosing a screen. **Correction to §1:**
+> `Code/scripts/sys_opt.sh` runs `/opt/vc/bin/tvservice -o` during boot. So expect the boot text and then a dark
+> screen, not a login prompt (to confirm with a monitor). A display program must run `tvservice -p` itself.
+
 Written 2026-11-12. **Nothing is built.** It answers:
 - does the Pi 4's HDMI show anything now?
 - could it carry a visualiser?
