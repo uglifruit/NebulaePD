@@ -1,0 +1,4 @@
+# Nicknames for the companion display's title: [BENJOLIN] instead of tangle.
+# Yours to edit: one "name = NICKNAME" per line (the name as in display/info, e.g. tangle, gloop, sc_west).
+# Instruments not listed show their own name in capitals. After editing, run: python tools/nebinfo.py
+tangle = BENJOLIN

@@ -211,6 +211,29 @@ corrects one point it missed (§2.2).
 - **Third-party instruments:** work unchanged with the generic page; anyone can write a `.map.txt` without
   touching the DSP.
 
+### 5.4b The knob page (owner's design, 2026-12-08; mock-ups only)
+![knob page, tangle](img/display_tangle.png)
+![the same with Source held](img/display_tangle_alt.png)
+
+- **Top:**
+  - `[NICKNAME]`, from `display/nicknames.txt` (the owner's; `tangle = BENJOLIN`), else the name in capitals;
+  - a MAIN / ALT badge;
+  - the instrument and engine, small;
+  - the selector position on the right, `CS-5-4` = bank, page, button.
+- **Middle:** the eight knobs where they sit on the panel. Each shows:
+  - the panel name, small;
+  - its current meaning, large;
+  - the value in a ring (0–100; Pitch in semitones from the click, Speed ± round the centre);
+  - the other layer's meaning and value, small.
+  - A knob waiting for pickup shows the physical knob as a dot on the ring ("turn to pick up").
+- **Holding Source swaps the layers:** alt large in orange, main small in blue. The values come from the firmware's
+  status sender (§5.2).
+- **Bottom:** the five buttons in panel order with their current meaning. A lit button is filled (its LED state).
+- **Help page:** the instrument's combos and resets first, then the guide.
+- **Mock-ups:** `python tools/display_mock.py <name> --pos CS-5-4 [--alt]` draws one from the real map file with
+  made-up values (the module will draw the same layout in its own renderer). `docs/img/display_gloop.png` is a
+  long-label test.
+
 ### 5.5 Instrument state feedback (optional, per instrument)
 - **Protocol:** OSC `/display/<key> <number or string>` to UDP `127.0.0.1:3100`, sent when a state changes (and
   ideally again every second, so a restarted display catches up).

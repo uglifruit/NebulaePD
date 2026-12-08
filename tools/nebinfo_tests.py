@@ -81,6 +81,11 @@ class TestContent(unittest.TestCase):
         self.assertNotIn(";;", m["about"])
         self.assertTrue(load("tangle")["extra_main"]["file.values"].startswith("Classic, Stereo"))
 
+    def test_nicknames(self):
+        self.assertEqual(load("tangle")["nickname"], "BENJOLIN")         # display/nicknames.txt
+        self.assertEqual(load("sc_west")["nickname"], "SC WEST")         # default: the name in capitals
+        self.assertEqual(load("veil")["alt"]["speed"][0], "Input gain")
+
     def test_resonator_alt_and_bold_labels(self):
         m = load("resonator")
         self.assertEqual(m["alt"]["window"][0], "Offset")

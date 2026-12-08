@@ -37,9 +37,14 @@ The display shows the generic panel names for these. Anyone can write a `.map.tx
   `E_echo` on the stick, so `gloop.map.txt` has `aliases = echo`. `infofiles.Index(folder).find(name)` tries the
   name, its key, then the aliases.
 
+## Nicknames
+`display/nicknames.txt` is yours to edit (`tangle = BENJOLIN`). Run `python tools/nebinfo.py` afterwards; the
+nickname goes into the map file and becomes the title on the knob page (mock-ups: `tools/display_mock.py`).
+
 ## Map file format
 ```
 name = veil
+nickname = VEIL                     the title on screen: display/nicknames.txt (yours), else the name
 engine = Csound                     Csound | Pd | SuperCollider
 bank = user                         factory | user | puredata | supercollider
 title = veil: a drone voice with six algorithms, formants, overtones and motion

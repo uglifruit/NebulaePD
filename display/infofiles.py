@@ -10,6 +10,7 @@
 #
 # Map file format:
 #   name = veil                         the key
+#   nickname = VEIL                     the title on screen (display/nicknames.txt, else the name in capitals)
 #   aliases = echo, other_name          other names it may have on the stick (optional)
 #   engine = Csound | Pd | SuperCollider
 #   bank = factory | user | puredata | supercollider
