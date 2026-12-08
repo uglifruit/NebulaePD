@@ -15,10 +15,11 @@ excerpts.
 
 ## Panel map
 ```
-            [ speed ]            speed   = SCAN  centre = still
+            [ speed ]            speed   = SCAN
  start                  size     start   = DIAL
                                  size    = FINE TUNE
  density    [ pitch ]  overlap             (frozen: loop length)
+                                   (still between the clicks)
                                  density = SIGNAL  weak -> strong
        blend     window          overlap = FADING
                                  window  = BAND  AM -> FM -> SW
@@ -34,7 +35,7 @@ excerpts.
 |---|---|
 | **Start** | The dial: sweep across the stations and the static between them |
 | **Size** | Fine tune, half a station either way: the whistle and warble right next to a station. While frozen: the length of the stuck loop (40 ms to 1.5 s) |
-| **Speed** | Scan: at the centre the dial stays still; turn either way and it sweeps by itself, faster further out |
+| **Speed** | Scan: between the two clicks (and on them) the dial stays still; turn past a click and it sweeps by itself, faster further out |
 | **Pitch** + 1 V/oct | Varispeed every station, like tape (pitch and speed together; the click = normal). The live input isn't changed |
 | **Density** | Signal strength: anticlockwise the static swamps everything, even on a station; clockwise stations come in clean |
 | **Overlap** | Fading: how much the reception swells and drops by itself |
@@ -43,11 +44,14 @@ excerpts.
 
 | Button / jack | Does | LED |
 |---|---|---|
-| **File** (button or gate) | Seek: jump to the next station up the dial (round to the first after the last) | — |
-| **Reset** (button or gate) | Jump to a random station, with a crackle. A clock into Reset channel-hops in time | — |
+| **File** (button or gate) | Seek: jump to the next station up the dial (round to the first after the last), through a soft swish of static | — |
+| **Reset** (button or gate) | Jump to a random station, through the same swish. A clock into Reset channel-hops in time | — |
 | **Source** (button or gate) | Your live input on the dial (the first slot, far left) or off it. Off, its slot is static | on = on the dial |
 | **Freeze** (button or gate) | Stuck signal: a short loop of what you're hearing, static and all, as if the broadcast had caught on a skip. Size sets the loop's length. Press again to let go | on = stuck |
 | **Record** (button or gate) | Press to start, press to stop: what you hear (up to 60 s) becomes a new station. There are four recording slots at the far right of the dial; a fifth recording replaces the oldest. Recordings last until the next instrument load | on = recording |
+
+Speed is remembered from the last instrument, so it may arrive on a click: that's still, too. A station you've tuned
+stays tuned.
 
 After a Reset, a File press or a scan, the dial stays where it landed. Turn Start a little further and the knob
 takes over again: the dial glides back to where the knob points.

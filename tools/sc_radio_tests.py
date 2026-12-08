@@ -288,6 +288,23 @@ def sc_wrap():
     check(r > 10, f"a scan offset of 37 turns: still station 1 ({r:.1f} dB)")
 
 
+def sc_jump():
+    print("[jump]")
+    # AM, station 1, then a File/Reset jump to station 2 at 2 s: a swell of the band's own (muffled) static, not
+    # the old white-noise burst that sounded like a hi-hat (owner, 2026-12-08)
+    am = dict(BASE, window=0, blend=0.4)
+    x = render("radio_jump", am, [(2.0, dict(offset=1.0 / NSLOTS, olag=0, t_jump=1))], 4)
+    def highs(t0, t1):
+        f, sp = spectrum(x, t0, t1)
+        return float(sp[f > 6000].sum())
+    h = db(highs(2.0, 2.3), highs(1.6, 1.9))
+    check(h < 10, f"jump on AM: no bright burst (highs above 6 kHz {h:+.0f} dB against just before)")
+    pk0, pk = float(np.abs(N.seg(x, 1.5, 1.95)).max()), float(np.abs(N.seg(x, 2.0, 2.3)).max())
+    check(pk < 1.5 * pk0, f"jump: no louder than the station ({pk:.3f} vs {pk0:.3f})")
+    r = tone_vs_rest(x, 2.6, 4, 660)
+    check(r > 10, f"after the jump: station 2 ({r:.1f} dB)")
+
+
 def sc_level():
     print("[level]")
     ev = [(0.5 + 0.25 * k, dict(start=(k * 0.137) % 1, size=(k * 0.29) % 1, density=(k * 0.17) % 1,
@@ -304,7 +321,7 @@ def sc_level():
 
 SCEN = dict(tuned=sc_tuned, between=sc_between, empty=sc_empty, live=sc_live, pitch=sc_pitch, blend=sc_blend,
             density=sc_density, bands=sc_bands, fine=sc_fine, offset=sc_offset, freeze=sc_freeze,
-            speaker=sc_speaker, wrap=sc_wrap, level=sc_level)
+            speaker=sc_speaker, wrap=sc_wrap, jump=sc_jump, level=sc_level)
 
 if __name__ == "__main__":
     make_inputs()

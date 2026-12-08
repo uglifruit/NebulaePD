@@ -146,12 +146,18 @@ def run1(send):
     s.sendto(sockless, ("127.0.0.1", 3000))
     s.close()
     time.sleep(0.3)
-    send("speed", 0.75)                     # scan: kd = 2 -> 0.06 dial widths a second
+    q = scsender.osc_message("/nebtest/off", 0)
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.sendto(q, ("127.0.0.1", 3000))        # the offset the jumps left
+    time.sleep(0.2)
+    send("speed", 0.625)                    # on the click (carried over from another instrument): still
+    time.sleep(1.0)
+    s.sendto(q, ("127.0.0.1", 3000))
+    time.sleep(0.2)
+    send("speed", 0.75)                     # past the click: kd = 2 -> 0.036 dial widths a second
     time.sleep(1.0)
     send("speed", 0.5)
     time.sleep(0.2)
-    q = scsender.osc_message("/nebtest/off", 0)
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.sendto(q, ("127.0.0.1", 3000))
     time.sleep(0.3)
     send("start", 0.25)                     # the knob turned: it takes over again
@@ -180,8 +186,9 @@ def main():
     check(m is not None and m.group(1) == "4" and 1.2 <= float(m.group(2)) <= 1.9,
           "Record 1.5 s: a station in slot 4 (%s)" % (rec[0] if rec else "none"))
     offs = [float(v) for v in re.findall(r"NEBTEST offset (\S+)", "\n".join(lines))]
-    check(len(offs) == 2 and offs[1] == 0 and offs[0] != 0,
-          "scan moved the dial (offset %s), turning Start took over again (%s)" % tuple((offs + [None, None])[:2]))
+    check(len(offs) == 4 and offs[1] == offs[0] and offs[2] != offs[1] and offs[3] == 0,
+          "Speed on the click: still (offset %s -> %s); past it the scan moved the dial (%s); turning Start took "
+          "over again (%s)" % tuple((offs + [None] * 4)[:4]))
     cpu = [l for l in lines if l.startswith("NEBTEST cpu")]
     print("  info " + (cpu[0] if cpu else "no CPU reading") + " (PC, %)")
     print("[fallback]")

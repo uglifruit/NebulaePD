@@ -10,7 +10,7 @@ you near them. The dial also has your live input (Source) and four slots for sta
 
   Start           the dial: sweep through the stations and the static between them
   Size            fine tune (half a station either way); while frozen: the stuck loop's length
-  Speed           scan: centre = still, either way = the dial sweeps by itself, faster further out
+  Speed           scan: between and on the clicks = still; past a click the dial sweeps by itself, faster further out
   Pitch + V/oct   varispeed every station (tape-style: pitch and speed together; the live input is not changed)
   Density         signal: weak (static swamps everything) -> strong (clean)
   Overlap         fading: how much reception drifts and swells by itself
@@ -97,14 +97,17 @@ again (the dial glides back to the knob's place).
 	var frate = overlap_alt.linexp(0, 1, 0.12, 2.5) * (1 + (wSW * 1.5));
 	var fade = (1 - (overlap * (((LFNoise2.kr(frate) * 0.5) + 0.5).clip(0, 1) ** 0.8))).max(0.03);
 	var clar = (q * fade * density.linlin(0, 1, 0.25, 1)).clip(0, 1);
-	var sigIn = main * fade * density.linlin(0, 1, 0.35, 1);
+	// a jump (Reset, File) retunes: the station dips under a soft, muffled swell of static (a white-noise burst
+	// sounded like a hi-hat; owner, 2026-12-08)
+	var jump = Decay2.kr(t_jump, 0.02, 0.22);
+	var swell = LPF.ar(LPF.ar(PinkNoise.ar, 2200), 2200) * jump * 0.5;
+	var sigIn = main * fade * density.linlin(0, 1, 0.35, 1) * (1 - (jump * 0.85));
 	var nAmt = blend * (1 - (0.92 * clar));                     // a strong station quiets the static
 	var crackle = Decay2.ar(Dust.ar(20 + (size_alt * 400)), 0.0003, 0.003) * WhiteNoise.ar * (0.5 + size_alt);
 	var crash = Decay2.ar(Dust.ar(0.12 + (size_alt * 0.6)), 0.004, 0.35) * LPF.ar(WhiteNoise.ar, 2500) * 0.6;
 	var whistles = Mix.fill(3, { SinOsc.ar(LFNoise1.kr(0.04).exprange(450, 3500)) }) * 0.012;
 	var inter = Mix.fill(4, { SinOsc.ar(LFNoise1.kr(0.03).exprange(300, 5000)) * LFNoise2.kr(0.2).range(0, 1) })
 		* 0.02 * window_alt;
-	var jump = Decay2.kr(t_jump, 0.003, 0.15);
 	var am, fm, sw, mid, side, sig, sp, lbuf, wp, len, lp, loop, fz, pre, rev;
 	// AM: mono, 110 Hz - 4.5 kHz, muffled and whistling off tune, mains hum, crackle and crashes
 	am = LPF.ar(HPF.ar(Mix(sigIn) * 0.6, 110), (4500 * (1 - (ae * 1.4)).clip(0.2, 1)).lag(0.05));
@@ -122,8 +125,7 @@ again (the dial glides back to the knob's place).
 	sw = LPF.ar(HPF.ar(sw, 300), 3000);
 	sw = sw + (SinOsc.ar(((ae * 1800) + 60) * rate) * q * off * 0.05) + (whistles * blend)
 		+ (((BPF.ar(PinkNoise.ar, 1400, 1.4) * LFNoise2.kr(0.6).range(0.55, 1)) + (crackle * 0.5)) * nAmt);
-	sig = ([am, am] * wAM) + (fm * wFM) + ([sw, sw] * wSW) + inter;
-	sig = (sig * (1 - (jump * 0.9))) + (WhiteNoise.ar([1, 1]) * jump * 0.4);
+	sig = ([am, am] * wAM) + (fm * wFM) + ([sw, sw] * wSW) + inter + swell;
 	// the speaker (alt Density): line out -> a small transistor speaker
 	sp = density_alt;
 	sig = BPeakEQ.ar(LPF.ar(HPF.ar(sig, 40 + (sp * 400)), 20000 - (sp * 16000)), 1100, 1, sp * 8);
@@ -202,8 +204,11 @@ if(~nrtTest.isNil, {
 		// scan (Speed) and the knob taking over again, 25 times a second
 		~scan = Routine {
 			loop {
+				// still between and on the two clicks (Speed carries over from the last instrument, often on a
+				// click); past a click, dial widths per second: 0.01 just past it .. 0.24 at the end (4x)
 				var kd = (~cur[\speed] - 0.5) / 0.125, ad = kd.abs;
-				var r = if(ad < 0.04, 0, { kd.sign * ad.squared * 0.015 });     // dial widths per second
+				var a = ((ad - 1) / 3).clip(0, 1);
+				var r = if(ad < 1.01, 0, { kd.sign * (0.01 + (a.squared * 0.23)) });
 				if(r != 0, {
 					~offset = ~offset + (r * 0.04);
 					~startRef = ~cur[\start];
