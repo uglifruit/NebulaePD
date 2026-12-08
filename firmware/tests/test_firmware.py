@@ -29,10 +29,13 @@ import bootguard  # noqa: E402
 import csplugins  # noqa: E402
 import pickupguide  # noqa: E402
 import stickfolders  # noqa: E402
+import displaysender  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "display"))
+import nd_status  # noqa: E402  (the display's own parser: both sides must agree)
 
 CHANGED = ["check_calibration", "control", "controlhandler", "filehandler", "fileloader", "nebulae", "pdsender", "ui",
            "instrpager", "nebopts", "ufmigrate", "scsender", "scengine", "bootguard", "csplugins", "csplugins_check",
-           "settings", "pickupguide", "stickfolders"]
+           "settings", "pickupguide", "stickfolders", "displaysender"]
 
 
 class TestSyntax(unittest.TestCase):
@@ -1553,6 +1556,274 @@ class TestPearlsHooks(unittest.TestCase):
 
 
 SAFE = ("factory", "a_granularlooper")
+
+class CaptureSend(displaysender.DisplaySend):
+    """The real sender, with the UDP send captured and decoded by the display's parser."""
+
+    def __init__(self, **kw):
+        displaysender.DisplaySend.__init__(self, **kw)
+        self.t = 1000.0
+        self.clock = lambda: self.t
+        self.packets = []
+
+    def send(self, messages):
+        if messages and self.enabled:
+            self.packets.append(nd_status.parse(displaysender.bundle(messages)))
+
+    def got(self):
+        out = {}
+        for p in self.packets:
+            for addr, args in p:
+                out[addr] = args
+        self.packets = []
+        return out
+
+
+class TestDisplaySender(unittest.TestCase):
+    """uf2_6: status messages for the companion display, from the real controlhandler + ui (stubbed hardware)."""
+
+    def setUp(self):
+        TestSelector.setUp(self)
+        self.ch.pdSock = FakePdSock()
+        self.ch.enterPureDataMode()
+        self.ch.getEditFunctionFlag = lambda name: False
+        py2shim.FakeControlChannel.script = {}
+        py2shim.FakeControlChannel.pickup = {}
+        self.s = CaptureSend()
+
+    def tearDown(self):
+        py2shim.FakeControlChannel.pickup = {}
+        TestSelector.tearDown(self)
+
+    def tick(self, n=1):
+        TestSelector.tick(self, n)
+
+    def test_osc_matches_the_display(self):
+        m = displaysender.osc("/fw/instr", ["puredata", "07_p"])
+        self.assertEqual(nd_status.parse(m), [("/fw/instr", ["puredata", "07_p"])])
+        m = displaysender.osc("/fw/select", ["user", 2, -1, "a", "b"])
+        self.assertEqual(nd_status.parse(m), [("/fw/select", ["user", 2, -1, "a", "b"])])
+        st = nd_status.State()
+        st.apply(nd_status.parse(displaysender.osc("/fw/main", [0.5] * 24)), now=1.0)
+        self.assertEqual(st.main["blend"], (0.5, 0.5, 0.5))
+
+    def test_first_tick_sends_everything(self):
+        self.s.tick(self.ch, self.ui)
+        got = self.s.got()
+        self.assertEqual(got["/fw/instr"], ["puredata", "07_p"])
+        self.assertEqual(got["/fw/layer"], ["main"])
+        self.assertEqual(len(got["/fw/main"]), 24)
+        self.assertEqual(len(got["/fw/alt"]), 16)
+        self.assertEqual(got["/fw/held"], [""])
+        self.assertEqual(len(got["/fw/leds"]), 5)
+        self.assertNotIn("/fw/select", got)
+
+    def test_throttle_changes_and_refresh(self):
+        self.s.tick(self.ch, self.ui)
+        self.s.got()
+        self.s.t += 0.05
+        self.assertEqual(self.s.tick(self.ch, self.ui), 0)                 # within 0.1 s: nothing read or sent
+        self.s.t += 0.06
+        self.assertEqual(self.s.tick(self.ch, self.ui), 0)                 # nothing changed: nothing sent
+        self.ch.channeldict["size"].setValue(0.9)
+        self.s.t += 0.1
+        self.s.tick(self.ch, self.ui)
+        got = self.s.got()
+        self.assertEqual(list(got), ["/fw/main"])                          # only what changed
+        self.assertAlmostEqual(got["/fw/main"][3 * 3], 0.9, places=5)      # size = the 4th knob, effective
+        self.s.t += 1.0
+        self.s.tick(self.ch, self.ui)
+        self.assertEqual(len(self.s.got()), 6)                             # the 1 s refresh: everything
+
+    def test_layers_and_leds(self):
+        self.ch.enterSecondaryMode()
+        self.s.tick(self.ch, self.ui)
+        self.assertEqual(self.s.got()["/fw/layer"], ["alt"])
+        self.ch.altchanneldict["speed_alt"].setValue(16)
+        self.s.t += 0.2
+        self.s.tick(self.ch, self.ui)
+        self.assertEqual(self.s.got()["/fw/alt"][2], 0.5)                  # input gain 16 of 32 -> 0.5
+        self.ch.enterPureDataMode()
+        self.ch.channeldict["freeze"].setValue(1)
+        self.s.t += 0.2
+        self.s.tick(self.ch, self.ui)
+        got = self.s.got()
+        self.assertEqual(got["/fw/layer"], ["main"])
+        self.assertEqual(got["/fw/leds"][4], 1.0)                          # Freeze latched
+
+    def test_selector(self):
+        self.ch.enterInstrSelMode()
+        self.tick()
+        self.s.tick(self.ch, self.ui)
+        got = self.s.got()
+        self.assertEqual(got["/fw/layer"], ["selector"])
+        self.assertEqual(got["/fw/select"][:3], ["puredata", 1, 6])        # page 2 (0-based 1), 07_p is index 6
+        self.assertEqual(got["/fw/select"][3:], self.pd)                   # every name, _helper hidden
+        py2shim.FakeEncoderWorker.steps[(17, 27)] = 4                      # one page on
+        self.tick(2)
+        self.s.t += 0.2
+        self.s.tick(self.ch, self.ui)
+        self.assertEqual(self.s.got()["/fw/select"][1], 2)
+
+    def test_held_is_the_knob_turned_last(self):
+        t = self.s.t
+        py2shim.FakeControlChannel.pickup = {"size": (t - 0.3, -0.2, 0.0), "start": (t - 0.1, 0.1, 0.0),
+                                             "blend": (t - 0.05, None, 0.0)}    # blend: not held
+        self.s.tick(self.ch, self.ui)
+        self.assertEqual(self.s.got()["/fw/held"], ["start"])
+        py2shim.FakeControlChannel.pickup = {"start": (t - 2.0, 0.1, 0.0)}      # stopped turning long ago
+        self.s.t += 0.2
+        self.s.tick(self.ch, self.ui)
+        self.assertEqual(self.s.got()["/fw/held"], [""])
+
+    def test_disabled_and_broken_never_raise(self):
+        off = CaptureSend(enabled=False)
+        off.tick(self.ch, self.ui)
+        off.event("user", "x", "loading")
+        self.assertEqual(off.packets, [])
+
+        class Broken(object):
+            def mode(self):
+                raise RuntimeError("boom")
+        self.assertEqual(self.s.tick(Broken(), None), 0)                   # swallowed
+        real = displaysender.DisplaySend()
+        real.sock = object()                                               # sendto would fail
+        real.send([displaysender.osc("/fw/layer", ["main"])])              # swallowed
+
+    def test_events(self):
+        self.s.event("user", "025_tangle", "loading")
+        self.assertEqual(self.s.got(), {"/fw/instr": ["user", "025_tangle"], "/fw/state": ["loading"]})
+
+    def test_ui_update_calls_the_sender(self):
+        calls = []
+        keep = displaysender._instance
+        displaysender._instance = type("S", (), {"tick": lambda self, ch, ui: calls.append(ui)})()
+        try:
+            self.tick(3)
+        finally:
+            displaysender._instance = keep
+        self.assertEqual(len(calls), 3)
+        self.assertIs(calls[0], self.ui)
+
+    def test_real_udp(self):
+        rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        rx.bind(("127.0.0.1", 0))
+        rx.settimeout(2)
+        s = displaysender.DisplaySend(ports=(rx.getsockname()[1],))
+        s.tick(self.ch, self.ui)
+        msgs = nd_status.parse(rx.recv(65536))
+        rx.close()
+        s.sock.close()
+        self.assertIn("/fw/main", [a for a, _ in msgs])
+
+
+    def test_end_to_end_with_the_display(self):
+        # the real firmware sender (real controlhandler + ui) -> the real display program on a fake screen. The
+        # hardware stubs replace numpy; the display needs the real one, so it is loaded with it, then put back
+        import importlib
+        stub = sys.modules.pop("numpy", None)
+        try:
+            importlib.import_module("numpy")
+            for m in ("nd_font", "nd_canvas", "nd_fb", "nd_pages", "nebdisplay"):
+                sys.modules.pop(m, None)
+            import nebdisplay
+            import nd_fb
+        finally:
+            real = sys.modules.get("numpy")
+            if stub is not None:
+                sys.modules["numpy"] = stub
+        nebdisplay.LOG = os.path.join(self.root, "display_log.txt")
+
+        class NoBoot(object):
+            def check(self):
+                return None
+        fb = nd_fb.ArrayFB()
+        app = nebdisplay.App(fb, running=NoBoot(), dirs={})
+        def feed():
+            for p in self.s.packets:
+                app.state.apply(p, now=self.s.t)
+            self.s.packets = []
+            app.step(self.s.t)
+        self.s.event("puredata", "07_p", "running")
+        self.s.tick(self.ch, self.ui)
+        feed()
+        self.assertEqual((app.state.bank, app.state.instr), ("puredata", "07_p"))
+        self.assertEqual(app.page[0], "knob")
+        self.assertEqual(len(app.state.main), 8)
+        self.ch.enterInstrSelMode()
+        self.tick()
+        self.s.t += 0.2
+        self.s.tick(self.ch, self.ui)
+        feed()
+        self.assertEqual(app.page[0], "select")
+        self.assertEqual(app.state.select[3], self.pd)
+        self.assertNotEqual(int(fb.pixels[30, 40]), 0)
+
+    def test_a_broken_display_module_cannot_stop_the_firmware(self):
+        # nebulae.py, ui.py and fileloader.py import displaysender inside try/except and call it guarded
+        for name in ("nebulae", "ui", "fileloader"):
+            with open(os.path.join(py2shim.SRC, name + ".py")) as f:
+                src = f.read()
+            lines = src.split(chr(10))
+            k = lines.index("    import displaysender        # uf2_6: the companion display")
+            self.assertEqual(lines[k - 1], "try:", name)
+            self.assertIn("    displaysender = None", src, name)
+        with open(os.path.join(py2shim.SRC, "nebulae.py")) as f:
+            src = f.read()
+        body = src[src.index("def display_event"):src.index("class Nebulae")]
+        self.assertIn("displaysender.get().event(", body)                  # not itself
+        self.assertEqual(src.count("displaysender.get()"), 1)              # every other call goes through it
+
+class TestDisplayLaunch(unittest.TestCase):
+    def setUp(self):
+        self.usb = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.usb, "display"))
+        self.calls = []
+
+    def tearDown(self):
+        shutil.rmtree(self.usb)
+
+    def run_(self, code):
+        def run(cmd, **kw):
+            self.calls.append(cmd)
+            return code
+        return run
+
+    def script(self):
+        open(os.path.join(self.usb, "display", "start.sh"), "w").close()
+
+    def test_no_folder_or_option_off(self):
+        self.assertEqual(displaysender.launch_from_usb(self.usb, True, self.run_(0), False), [])   # no start.sh
+        self.script()
+        self.assertEqual(displaysender.launch_from_usb(self.usb, False, self.run_(0), False), [])  # display = 0
+        self.assertEqual(self.calls, [])
+
+    def test_already_running(self):
+        self.script()
+        self.assertEqual(displaysender.launch_from_usb(self.usb, True, self.run_(0), True), [])
+        self.assertEqual(self.calls, [])
+
+    def test_starts_it_bounded(self):
+        self.script()
+        lines = displaysender.launch_from_usb(self.usb, True, self.run_(0), False)
+        self.assertEqual(lines, ["display: started (display_report.txt on the stick)"])
+        cmd = self.calls[0]
+        self.assertEqual(cmd[:2], ["timeout", "40"])
+        self.assertIn("M=0", cmd[-1])                                      # the stick stays mounted for the loader
+        self.assertIn("/dev/shm/nd_start.sh", cmd[-1])
+
+    def test_failure_is_a_log_line(self):
+        self.script()
+        lines = displaysender.launch_from_usb(self.usb, True, self.run_(124), False)
+        self.assertIn("did not start, exit 124", lines[0])
+
+    def test_is_running_asks_systemd(self):
+        self.assertTrue(displaysender.is_running(self.run_(0)))
+        self.assertFalse(displaysender.is_running(self.run_(3)))
+        self.assertEqual(self.calls[0], ["systemctl", "is-active", "-q", "nebdisplay"])
+
+    def test_option(self):
+        self.assertEqual(nebopts.get("display", "/nonexistent"), 1.0)
 
 
 if __name__ == "__main__":

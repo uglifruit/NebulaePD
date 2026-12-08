@@ -96,7 +96,7 @@ class KnobPage(object):
     def colours(self, layer):
         return (ALT, MAIN) if layer == "alt" else (MAIN, ALT)
 
-    def header(self, info, layer, live):
+    def header(self, info, layer, live, engine_state="running"):
         c = self.c
         c.fill(0, 0, W, HEADER, BAR)
         title = u"[%s]" % info.nick
@@ -113,9 +113,14 @@ class KnobPage(object):
         c.fill(x, 17, bw, 26, colour)
         c.text("bold17", badge, x + 10, 19, BG, colour)
         sub = info.name + (u"  \u00b7  " + info.engine if info.engine else u"")
-        if not live:
+        if engine_state == "loading":
+            sub += u"  \u00b7  loading\u2026"
+        elif engine_state == "failed":
+            sub += u"  \u00b7  FAILED (see neb_log.txt)"
+        elif not live:
             sub += u"  \u00b7  labels only"
-        c.text("reg17", sub, x + bw + 18, 20, DIM, BAR)
+        c.fill(x + bw + 10, 14, 560 - bw, 30, BAR)
+        c.text("reg17", sub, x + bw + 18, 20, ALT if engine_state == "failed" else DIM, BAR)
         if info.pos:
             pw = c.width("bold32", info.pos)
             c.text("bold32", info.pos, W - 18 - pw, (HEADER - c.fonts["bold32"].h) // 2, TEXT, BAR)
@@ -124,7 +129,7 @@ class KnobPage(object):
         c = self.c
         layer = "alt" if state.layer == "alt" else "main"
         c.fill(0, 0, W, H, BG)
-        self.header(info, layer, self.live)
+        self.header(info, layer, self.live, state.engine_state)
         self.shown = {}
         self.shown_small = {}
         for knob, cx, cy, lw in KNOBS:
@@ -279,3 +284,87 @@ def warm_list():
         out.append((v, MAIN, True))
         out.append((v, FAINT, False))
     return out
+
+
+# ------------------------------------------------------------------------------------------------ the selector
+# The Pitch lights' page colours (firmware instrpager.pageLight): white orange yellow blue green purple, then the same
+# six blinking slowly (pages 7-12), then blinking fast (13 on).
+PAGE_COLOURS = [(236, 236, 236), (255, 146, 30), (255, 214, 0), (60, 120, 255), (46, 200, 80), (160, 80, 255)]
+BANK_TITLES = {"user": u"Csound  \u00b7  user bank", "factory": u"Qu-Bit factory", "puredata": u"Pure Data",
+               "supercollider": u"SuperCollider"}
+ROW_H = 46
+
+
+def page_light(page):
+    blink = [u"", u"blinking slowly", u"blinking fast"][min(page // 6, 2)]
+    return PAGE_COLOURS[page % 6], blink
+
+
+class SelectorPage(object):
+    """While the selector is open (Speed held): the bank's instruments by page, in the Pitch lights' colours, the
+    current page's five across the bottom where the five buttons are that load them. Running = filled."""
+
+    def __init__(self, canvas, nickname):
+        self.c = canvas
+        self.nickname = nickname          # name -> NICKNAME (from the map files)
+
+    def draw(self, select, code):
+        c = self.c
+        bank, page, running, names = select
+        c.fill(0, 0, W, H, BG)
+        c.fill(0, 0, W, HEADER, BAR)
+        bw = c.width("bold17", u"SELECT") + 20
+        c.fill(18, 17, bw, 26, TEXT)
+        c.text("bold17", u"SELECT", 28, 19, BG, TEXT)
+        c.text("bold28", BANK_TITLES.get(bank, bank), 18 + bw + 16, 11, TEXT, BAR)
+        pages = max(1, -(-len(names) // 5))
+        colour, blink = page_light(page)
+        tag = u"page %d of %d" % (page + 1, pages)
+        tw = c.width("bold24", tag)
+        c.text("bold24", tag, W - 18 - tw, 15, TEXT, BAR)
+        c.fill(W - 18 - tw - 34, 19, 22, 22, colour)
+        if not names:
+            c.text("bold22", u"No instruments in this bank.", 40, 120, DIM, BG)
+            return
+        # the page rows: a window of up to 9 rows around the current page
+        first = max(0, min(page - 4, pages - 9))
+        y = HEADER + 10
+        colw = (W - 70) // 5
+        for p in range(first, min(pages, first + 9)):
+            col, bl = page_light(p)
+            cur = p == page
+            if cur:
+                c.fill(10, y - 3, W - 20, ROW_H - 4, BAR)
+            c.fill(18, y + 6, 18, 18, col)
+            if bl:
+                c.fill(18, y + 6 + 8, 18, 2, BG)          # a gap marks a blinking page light
+            for i in range(5):
+                n = p * 5 + i
+                if n >= len(names):
+                    break
+                nick = self.nickname(names[n])
+                x = 52 + i * colw
+                font = "bold19" if cur else "reg17"
+                fg = TEXT if cur else DIM
+                if n == running:
+                    fg = MAIN
+                    nick = u"\u25b8 " + nick
+                c.text(font, c.fonts[font].fit(nick, colw - 10, 1)[0], x, y + 4, fg, BAR if cur else BG)
+            y += ROW_H
+        # the five buttons: the current page
+        bwid = (W - 18 * 2 - 12 * 4) // 5
+        for i, b in enumerate(BUTTONS):
+            n = page * 5 + i
+            x0 = 18 + i * (bwid + 12)
+            on = n == running
+            face = TEXT if on else BAR
+            c.fill(x0, BTN_TOP, bwid, H - 14 - BTN_TOP, EDGE)
+            c.fill(x0 + 2, BTN_TOP + 2, bwid - 4, H - 18 - BTN_TOP, face)
+            c.text("reg14", b.upper(), x0 + 12, BTN_TOP + 7, BG if on else DIM, face)
+            if n < len(names):
+                c.text("bold21", c.fonts["bold21"].fit(self.nickname(names[n]), bwid - 24, 1)[0], x0 + 12,
+                       BTN_TOP + 28, BG if on else TEXT, face)
+                c.text("reg15", c.fonts["reg15"].fit(names[n], bwid - 24, 1)[0], x0 + 12, BTN_TOP + 56,
+                       BG if on else DIM, face)
+            else:
+                c.text("bold21", u"\u2014", x0 + 12, BTN_TOP + 38, FAINT, face)

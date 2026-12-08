@@ -11,6 +11,8 @@
 #      /fw/alt    ,f*16 the same eight alt knobs: effective, knob
 #      /fw/held   ,s    the knob waiting for pickup, "" = none
 #      /fw/leds   ,f*5  record file source reset freeze LEDs (0..1) of the layer shown
+#      /fw/select ,siis* while the selector is open: bank shown, page (0-based), running index (-1 = not this
+#                       bank), then every name in the bank
 # 3. Instruments themselves (optional, DISPLAY.md 5.5): /display/<key> <float|int|string>, e.g. /display/file 2.
 # A bundle may carry several messages. Anything unknown is ignored.
 from __future__ import division
@@ -100,6 +102,8 @@ class State(object):
         self.held = ""
         self.leds = {}
         self.inst = {}                 # /display/<key> values from the instrument
+        self.select = None             # (bank, page, running, [names]) while the selector is open
+        self.last_activity = 0.0       # when a value or LED last changed (the help pages wait for a pause)
         self.last_fw = -1e9            # time of the last firmware packet
         self.now = 0.0                 # the main loop's clock (live() without an argument uses it)
         self.changed = set()           # what changed since the page last looked: "instr", "layer", "values", ...
@@ -144,6 +148,11 @@ class State(object):
                 if new != self.leds:
                     self.leds = new
                     self.changed.add("leds")
+            elif addr == "/fw/select" and len(args) >= 3:
+                new = (args[0], int(args[1]), int(args[2]), list(args[3:]))
+                if new != self.select:
+                    self.select = new
+                    self.changed.add("select")
             elif addr.startswith("/display/") and args:
                 key = addr[len("/display/"):]
                 if self.inst.get(key) != args[0]:
@@ -152,6 +161,8 @@ class State(object):
 
     def take_changes(self):
         c = self.changed
+        if c & set(("values", "leds", "layer", "select", "inst")):
+            self.last_activity = self.now
         self.changed = set()
         return c
 

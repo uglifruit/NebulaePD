@@ -220,6 +220,55 @@ class TestPages(unittest.TestCase):
         app.step(1.0)
         save(fb, "7_veil_file_state.png")
 
+    def test_selector_page(self):
+        app, fb = app_for()
+        app.step(0.0)
+        names = USER
+        msgs = [nd_status.message("/fw/instr", "user", "025_tangle"), nd_status.message("/fw/layer", "selector"),
+                nd_status.message("/fw/select", "user", 4, 23, *names)]
+        for m in msgs:
+            app.state.apply(nd_status.parse(m), now=1.0)
+        app.step(1.0)
+        self.assertEqual(app.page[0], "select")
+        save(fb, "9_selector.png")
+        self.assertEqual(app.nickname("025_tangle"), "BENJOLIN")
+        self.assertEqual(app.nickname("E_echo"), "GLOOP")
+        self.assertEqual(app.nickname("14_display"), "DISPLAY")
+        app.state.apply(nd_status.parse(nd_status.message("/fw/layer", "main")), now=1.5)
+        app.step(1.5)
+        self.assertEqual(app.page[0], "knob")                      # the selector closed
+
+    def test_idle_help_with_live_values(self):
+        app, fb = app_for(("user", "015_veil"))
+        app.step(0.0)
+        packets(app.state, 0.0, instr=("user", "015_veil"))
+        app.step(0.0)
+        t = 0.0
+        while t < nebdisplay.IDLE_HELP - 1:                         # the same values every 0.5 s: no change
+            t += 0.5
+            packets(app.state, t, instr=("user", "015_veil"))
+            app.step(t)
+        self.assertEqual(app.page, ("knob", 0))
+        t += 2.0
+        packets(app.state, t, instr=("user", "015_veil"))
+        app.step(t)
+        self.assertEqual(app.page, ("help", 0))                    # a pause on the panel: the help
+        t += 0.5
+        packets(app.state, t, seed=77, instr=("user", "015_veil"))  # a knob moves
+        app.step(t)
+        self.assertEqual(app.page, ("knob", 0))
+
+    def test_loading_and_failed_in_header(self):
+        app, fb = app_for()
+        app.step(0.0)
+        for st in ("loading", "failed", "running"):
+            app.state.apply(nd_status.parse(nd_status.message("/fw/state", st)), now=1.0)
+            app.state.apply(nd_status.parse(nd_status.message("/fw/layer", "main")), now=1.0)
+            app.step(1.0)
+            if st == "failed":
+                save(fb, "10_failed_header.png")
+        self.assertEqual(app.state.engine_state, "running")
+
     def test_other_screen_sizes(self):
         for w, h, bpp in ((1920, 1080, 16), (800, 480, 32), (1280, 720, 16)):
             app, fb = app_for(fb=nd_fb.ArrayFB(w, h, bpp))

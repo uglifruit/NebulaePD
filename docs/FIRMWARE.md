@@ -10,6 +10,29 @@ Goal: a custom Nebulae firmware for the owner's **Pi 4** unit (stock v2.1.2) wit
 Pitch, fixes, Pd externals copied from the stick, `_`-prefixed abstractions hidden from the selector) → `uf1b` (back-channel) → `uf2` (SuperCollider).
 
 ## To do
+**Built 2026-12-08, not installed: uf2_6, the companion display** (`docs/DISPLAY.md`). Not on the stick; the owner
+decides when (the screen adaptor is on order).
+- **What changes:** with a `display/` folder on the stick, the HDMI display starts by itself at the first instrument
+  load after power-on (that load takes a few seconds longer, once). Its knob rings, alt layer, pickup dot, lit
+  buttons, "loading" / "failed" and the selector page then follow the panel live. Without the folder nothing
+  changes. `display = 0` in `neb_options.txt` turns it all off.
+- **Files changed** (compared file by file with uf2_5): the new `displaysender.py` (status messages, the launcher);
+  one call each in `ui.py` (end of `update()`), `nebulae.py` (load events), `fileloader.py` (the launcher, stick
+  mounted); the `display` option in `nebopts.py`; the VERSION line. Each file imports `displaysender` inside
+  try/except and calls it guarded, so even a broken module there can't stop the firmware.
+- **Cost on the control loop:** at most every 0.1 s it reads the cached control values (no ADC reads) and sends one
+  UDP packet only if something changed (everything once a second). The display runs as its own idle-priority
+  process (`display/start.sh`).
+- **Install:** as every uf build: `firmware/dist/v2_1_2_uf2_6/neb_update.zip` to the stick root, **unplug every
+  CV/gate cable**, power on, wait for the update LEDs and the reboot.
+- **Test:** the TV on before the module; the display should come up at the first load with live rings; hold Source
+  (the ALT view), hold Speed (the selector page), turn a held knob (the dot). `neb_log.txt` gets "uf2: display:
+  started". Revert: uf2_5's `neb_update.zip`.
+- **Tests:** 92 logic (16 new: `TestDisplaySender`, `TestDisplayLaunch`, an end-to-end run of the real
+  controlhandler + ui + sender into the real display program, the import guard) and 15 build tests.
+- Not compiled with Python 2 (none on the PC); plain Python 2 constructs, ASCII.
+- `neb_update.zip` sha256 `008f91cb9db9c2cf049fafb6ea073ccb0693951afaad1825784155dd875f2168`.
+
 **Waiting: install uf2_5 (no 25-instrument limit per bank), built 2026-12-06.** The owner asked to remove the
 limit; the page lights are their pick from three options.
 - **What changes:** the selector reaches every file in a bank. Pages 1-5 look as before (white, orange, yellow,

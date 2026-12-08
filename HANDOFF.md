@@ -169,6 +169,7 @@ display/info/        companion-display help + knob/button mapping files, one pai
 display/             the companion display program (nebdisplay.py + nd_*.py, Python 2.7 + numpy, framebuffer), its
                      fonts (tools/display_fonts.py) and launcher start.sh; sc/14_display.scd starts it with no
                      firmware change. Tests: tools/display_tests.py, tools/display_launcher_test.sh (WSL). docs/DISPLAY.md
+                     Firmware uf2_6 (built, not installed): displaysender.py sends it live values and starts it at boot
 docs/SC_IDEAS.md     Technobear's SC patches reviewed + SC instrument ideas (none built)
 docs/INSTRUMENT_IDEAS.md  Pd/Csound/SC/platform proposals + the owner's shortlist (first build: stretch)
 docs/NEXT_BUILDS.md  handoff for building the rest of the shortlist: status, queue, engine rules, definition of done

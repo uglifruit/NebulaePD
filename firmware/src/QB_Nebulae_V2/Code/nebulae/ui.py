@@ -7,6 +7,10 @@ import filehandler
 import instrpager
 import nebopts
 import pickupguide
+try:
+    import displaysender        # uf2_6: the companion display
+except Exception:               # whatever happens to it, the module carries on without it
+    displaysender = None
 import threading
 import time
 import random
@@ -169,6 +173,11 @@ class UserInterface(object):
             self.update_pearls_leds()
         if guide_ok:
             self.show_pickup_guide()
+        # uf2_6: the companion display's status (at most every 0.1 s; never raises, never blocks)
+        try:
+            displaysender.get().tick(self.controlhandler, self)
+        except Exception:
+            pass
 
     def show_pickup_guide(self):
         # uf2_3: while a held knob is turned, Record/File/Reset/Freeze show where its held value is (pickupguide.py)

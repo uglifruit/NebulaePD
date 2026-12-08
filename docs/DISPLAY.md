@@ -349,11 +349,18 @@ corrects one point it missed (§2.2).
     4. Play for a few minutes; listen for anything different in the audio.
     5. Bring back `display_report.txt` from the stick (load `14_display` once more first, so the report includes
        the display's log and CPU figures).
-- **D3: firmware uf2_6.**
-  - The launcher (`display = 1`) and the status sender.
-  - Pages: PATCHES (selector helper: viewed vs. running), PARAMS (main/alt auto-switch; bars showing knob, held,
-    effective and CV; Csound file name), HELP.
-  - Tests in `firmware/tests`: packet contents, throttle, no ADC reads, timing.
+- **D3: firmware uf2_6, built 2026-12-08, not installed** (install and test: `docs/FIRMWARE.md`, "To do").
+  - `displaysender.py`: the §5.2 messages from `ui.update()` (changes at most every 0.1 s, everything every 1 s,
+    cached values only), load events from `nebulae.py`, and the launcher in `fileloader.reload` (runs
+    `display/start.sh` once per boot if the stick has it and the display isn't running). `display = 0` = off.
+  - The display program's side: live rings and pickup dot, the ALT view on Source, lit buttons, "loading" /
+    "failed" in the header, the **selector page** while Speed is held (the bank by pages in the Pitch lights'
+    colours, the running one marked, the current page's five instruments where their buttons are;
+    `firmware/dist/display_sim/9_selector.png`), and the help pages after 45 s without a change on the panel
+    (any change returns to the knob page).
+  - Tests: 16 new firmware tests, including the real controlhandler + ui + sender driving the real display
+    program; `tools/display_tests.py` 21.
+  - Not done yet: `/fw/files` (the Csound audio file names on File).
 - **D4: state feedback.** `_display.pd`, the SC snippet and the Csound route; added to our instruments through the
   generators, a few at a time.
 - **D5: visualiser.** Control history first (free), then audio taps for chosen instruments.

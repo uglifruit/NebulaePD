@@ -18,6 +18,8 @@
 #   pickup_leds = 1        (uf2_3) while a held knob is turned, a button LED blinks to show where its value is:
 #                          Record = much lower, File = lower, Reset = higher, Freeze = much higher (15 % of the
 #                          turn); all four flash when it picks up. 0 = off.
+#   display = 1            (uf2_6) the companion display: status messages to it, and starting it at a load when the
+#                          stick has display/start.sh (displaysender.py). 0 = neither.
 import os
 
 OPTIONS_PATH = "/home/alarm/QB_Nebulae_V2/Code/config/neb_options.txt"
@@ -32,6 +34,7 @@ OPTIONS = {
     "pd_alts_at_load": (0.0, 0.0, 1.0),
     "knob_pickup": (1.0, 0.0, 1.0),
     "pickup_leds": (1.0, 0.0, 1.0),
+    "display": (1.0, 0.0, 1.0),
 }
 
 

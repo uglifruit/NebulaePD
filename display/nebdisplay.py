@@ -32,6 +32,7 @@ LOG = os.path.join(HERE, "log.txt")
 KNOB_SECONDS = 20.0          # without live values: the knob page this long, then help pages
 HELP_SECONDS = 10.0
 HELP_PAGES = 3
+IDLE_HELP = 45.0             # with live values: the help pages after this long without a change on the panel
 
 
 def log(msg):
@@ -53,6 +54,8 @@ class App(object):
         self.knobs = nd_pages.KnobPage(self.canvas)
         self.help = nd_pages.HelpPage(self.canvas)
         self.index = infofiles.Index(os.path.join(folder, "info"))
+        self.selector = nd_pages.SelectorPage(self.canvas, self.nickname)
+        self.nicks = {}
         self.state = nd_status.State()
         self.running = running if running is not None else nd_status.Running()
         self.listener = listener
@@ -85,6 +88,20 @@ class App(object):
         log("instrument %s/%s -> %s (%s)" % (bank, instr, key or "no map file", info.pos))
         return info
 
+    def nickname(self, name):
+        """The title an instrument has on screen (its map file's nickname, else its name in capitals)."""
+        n = self.nicks.get(name)
+        if n is None:
+            key = self.index.find(name)
+            if key:
+                try:
+                    n = infofiles.read_map(self.index.map_path(key)).get("nickname")
+                except Exception:
+                    n = None
+            n = n or infofiles.key_of(name).upper().replace(u"_", u" ")
+            self.nicks[name] = n
+        return n
+
     def show(self, page, now):
         self.knobs.live = self.help.live = self.state.live(now)
         self.page = page
@@ -94,6 +111,8 @@ class App(object):
             c.fill(0, 0, nd_canvas.W, nd_canvas.H, nd_pages.BG)
             c.text("bold28", u"Nebulae", 40, 40, nd_pages.TEXT, nd_pages.BG)
             c.text("reg17", u"Waiting for an instrument to load\u2026", 40, 90, nd_pages.DIM, nd_pages.BG)
+        elif page[0] == "select":
+            self.selector.draw(self.state.select, None)
         elif page[0] == "knob":
             self.knobs.draw(self.info, self.state)
         else:
@@ -112,28 +131,39 @@ class App(object):
                 self.state.changed.add("instr")
         changes = self.state.take_changes()
         live = self.state.live(now)
+        selecting = live and self.state.layer == "selector" and self.state.select is not None
         if "instr" in changes or not self.drawn_once:
             self.drawn_once = True
             self.info = self.load_info(self.state.bank, self.state.instr) if self.state.instr else None
-            self.show(("knob", 0), now)
+            self.show(("select", 0) if selecting else ("knob", 0), now)
+        elif selecting:
+            if self.page[0] != "select" or "select" in changes:
+                self.show(("select", 0), now)
+        elif self.page[0] == "select":
+            self.show(("knob", 0), now)                       # the selector closed
         elif live != self.was_live or ("layer" in changes and self.page[0] == "knob"):
             self.show(("knob", 0), now)
-        elif self.page[0] == "knob":
-            self.knobs.update(self.info, self.state, changes) if self.info else None
+        elif self.page[0] == "knob" and self.info is not None:
+            if "state" in changes:
+                self.knobs.header(self.info, "alt" if self.state.layer == "alt" else "main", live,
+                                  self.state.engine_state)
+            self.knobs.update(self.info, self.state, changes)
+        elif self.page[0] == "help" and live and changes & set(("values", "leds", "layer", "inst")):
+            self.show(("knob", 0), now)                       # a hand on the panel: back to the knobs
         self.was_live = live
-        # without live values there is nothing moving on the knob page: show the help in between
-        if not live and self.info is not None and self.info.help:
+        # the help pages: without live values in between the knob page; with them after a pause on the panel
+        if self.info is not None and self.info.help and self.page[0] in ("knob", "help"):
             held = now - self.page_since
-            if self.page[0] == "knob" and held >= KNOB_SECONDS:
-                self.show(("help", 0), now)
-            elif self.page[0] == "help" and held >= HELP_SECONDS:
+            if self.page[0] == "knob":
+                quiet = now - max(self.page_since, self.state.last_activity)
+                if (not live and held >= KNOB_SECONDS) or (live and quiet >= IDLE_HELP):
+                    self.show(("help", 0), now)
+            elif held >= HELP_SECONDS:
                 nxt = self.page[1] + 1
                 if nxt < min(HELP_PAGES, self.help.pages(self.info)):
                     self.show(("help", nxt), now)
                 else:
                     self.show(("knob", 0), now)
-        elif live and self.page[0] != "knob":
-            self.show(("knob", 0), now)
         n = self.canvas.present(self.fb)
         if not n and not changes and self.warm:
             for v, colour, bipolar in self.warm[:6]:

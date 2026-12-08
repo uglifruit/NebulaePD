@@ -15,8 +15,20 @@ import bootguard
 import nebopts
 import scengine
 import csplugins
+try:
+    import displaysender        # uf2_6: the companion display
+except Exception:               # whatever happens to it, the module carries on without it
+    displaysender = None
 
 cfg_path = "/home/alarm/QB_Nebulae_V2/Code/config/"
+
+
+def display_event(bank, instr, state):
+    # uf2_6: tell the companion display about a load (loading / running / failed); never raises
+    try:
+        displaysender.get().event(bank, instr, state)
+    except Exception:
+        pass
 
 debug = False
 debug_controls = False
@@ -141,6 +153,7 @@ class Nebulae(object):
     def fall_back(self, reason, report=None):
         """Load the safe instrument next. False (stop, as stock) if the safe instrument itself failed."""
         failed = "%s/%s" % (self.new_bank, self.currentInstr)
+        display_event(self.new_bank, self.currentInstr, "failed")
         if self.new_bank == SAFE_BANK and self.currentInstr == SAFE_INSTR:
             self.note("%s failed (%s); it is the safe instrument, stopping" % (failed, reason), report)
             return False
@@ -162,6 +175,7 @@ class Nebulae(object):
         if self.c is None:
             self.c = ctcsound.Csound()
         self.log.spill_basic_info()
+        display_event(instr_bank, instr, "loading")
         floader = fileloader.FileLoader()
         floader.reload()
         if csplugins.generation != self.cs_generation:
@@ -203,6 +217,7 @@ class Nebulae(object):
             print("Changing Instr File -- Resetting Secondary Settings")
             self.c_handle.restoreAltToDefault()
         self.instr_started()
+        display_event(instr_bank, instr, "running")
 
     def run(self):
         new_instr = None
@@ -283,6 +298,7 @@ class Nebulae(object):
         self.c_handle = None
         self.currentInstr = patch
         self.newInstr = patch
+        display_event("puredata", patch, "loading")
         floader = fileloader.FileLoader()
         floader.reload()
         self.orc_handle.refreshFileHandler()
@@ -305,6 +321,7 @@ class Nebulae(object):
         self.c_handle.enterPureDataMode()
         self.loadUI()
         self.instr_started()
+        display_event("puredata", patch, "running")
 
 
     def run_puredata(self):
@@ -359,6 +376,7 @@ class Nebulae(object):
         self.c_handle = None
         self.currentInstr = patch
         self.newInstr = patch
+        display_event("supercollider", patch, "loading")
         floader = fileloader.FileLoader()
         floader.reload()
         self.orc_handle.refreshFileHandler()
@@ -372,6 +390,7 @@ class Nebulae(object):
         self.c_handle.enterPureDataMode()
         self.loadUI()
         self.instr_started()
+        display_event("supercollider", patch, "running")
 
     def run_supercollider(self):
         request = False

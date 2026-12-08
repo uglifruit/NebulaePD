@@ -6,6 +6,10 @@ import nebopts
 import scengine
 import csplugins
 import stickfolders
+try:
+    import displaysender        # uf2_6: the companion display
+except Exception:               # whatever happens to it, the module carries on without it
+    displaysender = None
 #import shutil
 
 class FileLoader(object):
@@ -60,6 +64,10 @@ class FileLoader(object):
                 lines.append(msg)
             lines.extend(csplugins.install_from_usb())
             lines.extend(stickfolders.copy_from_usb())      # uf2_4: radio/ -> /home/alarm/radio
+            try:
+                lines.extend(displaysender.launch_from_usb())  # uf2_6: start the companion display (once per boot)
+            except Exception:
+                pass
             for line in lines:
                 print "uf2: " + line
             news = [line for line in lines if "up to date" not in line]     # not on every load
