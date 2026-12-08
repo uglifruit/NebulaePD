@@ -160,19 +160,25 @@ corrects one point it missed (§2.2).
 
 ### 5.2 The status sender (firmware)
 - **Hooked at the end of `ui.update()`**, throttled to 10 Hz.
-- **Builds one OSC bundle** (OSC encoding already exists in `scsender.py`; string arguments would be added) and sends
-  it with a non-blocking `sendto` to each port in a list (default `[3100]`). Nothing listening costs nothing.
-- **Snapshot**, every 100 ms:
-  - mode and layer;
-  - running bank and instrument;
-  - for each control: effective, knob, CV, pickup state.
+- **Sends OSC to `127.0.0.1:3100`** with a non-blocking `sendto` to each port in a list (default `[3100]`). Nothing
+  listening costs nothing. OSC encoding already exists in `scsender.py`; string arguments would be added.
+- **The messages** (the display already understands them: `display/nd_status.py`, which also has a reference
+  encoder, `message()`):
 
-  The display is stateless and recovers by itself after a crash.
-- **Events, sent at once:**
-  - selector opened, bank changed, page changed: the viewed bank, page and that bank's file list;
-  - "loading <bank>/<name>", sent before `fileloader.reload`, which can take seconds;
-  - fallback reason (the uf2 `fall_back` text);
-  - Csound audio file list at load.
+  | Message | Arguments | When |
+  |---|---|---|
+  | `/fw/instr` | `bank name` (strings) | at each load, and in the 1 s refresh |
+  | `/fw/state` | `loading` / `running` / `failed` | on change |
+  | `/fw/layer` | `main` / `alt` / `selector` | on change |
+  | `/fw/main` | 24 floats: pitch speed start size density overlap window blend, each effective, knob, cv | when one changes (at most 10 Hz) |
+  | `/fw/alt` | 16 floats: the same eight alt knobs, each effective, knob | when one changes |
+  | `/fw/held` | the knob waiting for pickup, `""` = none | on change |
+  | `/fw/leds` | 5 floats: record file source reset freeze LEDs of the layer shown | on change |
+
+  Later: `/fw/select` (the selector's viewed bank, page and names), `/fw/files` (the Csound audio list).
+- **Send changes, plus everything once a second.** Measured on the PC, reading a packet is most of the display's
+  idle cost (0.18 ms of a 0.18 ms idle tick), so packets every 100 ms with nothing in them would waste it. The 1 s
+  refresh lets a restarted display catch up.
 - **It only reads cached values** (§3 row 5), so it adds no ADC reads, no file I/O and no blocking.
 - **One-way:** the firmware never waits on, or reads from, the display.
 - **The port list** lets a later consumer (the CV-output bridge, §9) subscribe without another firmware change.
@@ -312,23 +318,37 @@ corrects one point it missed (§2.2).
   - Can a micro-HDMI cable reach the Pi in the case (the port nearest USB-C is HDMI 0)?
   - Is a Pi USB port free besides the stick's (only matters for touch)?
   - Any hum with the TV connected?
-- **D1: `display_probe` instrument, no firmware change.** A `system_i` probe like `fw_backup`/`sc_probe`. It logs to
-  the stick:
-  - `tvservice -s`/`-m CEA`/`-m DMT`, `/sys/class/graphics/fb0/*`;
-  - `/proc/bus/input/devices` and `lsmod` (`hid_multitouch`);
-  - the Csound plugin folder (`libosc.so`).
+- **D1 + D2: built 2026-12-08, no firmware change; on the stick, waiting for the screen.** `sc/14_display.scd`
+  (SC bank, yellow page, Source button) runs `display/start.sh`, which:
+  - copies the stick's `display/` folder to RAM (`/dev/shm/nebdisplay`; nothing is written to the SD card);
+  - compiles every file with the module's python2 (the PC has no Python 2.7);
+  - appends a report to `display_report.txt` on the stick: `tvservice`, the framebuffer, `/proc/bus/input/devices`,
+    modules, sound cards, the Csound OSC plugin, the load, and the previous run's display log;
+  - starts `display/nebdisplay.py` with `systemd-run` (Nice 19, idle scheduling, core 3, 150 MB cap, restart on
+    crash). Three high blips = running, one low tone = failed.
 
-  Then:
-  1. `tvservice -p` plus the mode re-set, and a test card drawn with python2 + numpy.
-  2. A 10 Hz bar-drawing loop for 60 s with its CPU time from `/proc`, while audio plays.
-  3. The same at 30 Hz full screen.
-
-  Results go to `neb_display_probe/` on the stick.
-- **D2: first useful prototype, no firmware change.** The probe instrument starts `nebdisplay` with `systemd-run`.
-  - With no status sender, it watches `bootinstr.txt` (written at every load) and lists the bank folders itself.
-  - It shows the running instrument, its type, the bank list with the running one marked, and its help page.
-  - It stays up across instrument changes until the next reboot.
-  - Generated help files ship with it.
+  The display then follows every instrument you load (through `bootinstr.txt`) until power-off: the knob page with
+  that instrument's labels, nickname and CS-5-4 position, and, since there are no live values yet, its help pages in
+  between (knob page 20 s, then up to three help pages of 10 s). Its log, in RAM, records its CPU use every minute;
+  the next launch copies that to the report.
+  - **Program:** `display/nebdisplay.py` with `nd_fb.py` (framebuffer: `tvservice -p`, the 8 → 16-bit re-set,
+    1024x600 asked for and scaled by the GPU, tty1 in graphics mode), `nd_font.py` (bitmap fonts from
+    `tools/display_fonts.py`), `nd_canvas.py` (cached tiles), `nd_pages.py` (the owner's layout), `nd_status.py`
+    (bootinstr.txt, the §5.2 messages, `/display/<key>` from instruments).
+  - **Tests:** `python tools/display_tests.py` (18: the module code on a fake framebuffer, the PNGs it draws in
+    `firmware/dist/display_sim/`, OSC, positions, page cycling, other screen sizes, a Python 2 source scan) and
+    `tools/display_launcher_test.sh` in WSL (16 checks of `start.sh` with stand-in commands).
+  - **PC timings** (i7-7600U, after the ring tiles are warmed up): idle tick 0.01 ms with no packets, 0.18 ms with
+    one; two knobs turning 0.4 ms; all sixteen values changing 1.0 ms. The Pi will be several times slower; the log
+    measures it.
+  - **Owner's test:**
+    1. Switch the TV on (aerial unplugged), select its HDMI input, power the module.
+    2. Load `14_display` (SC bank, yellow page, Source button). After the SC start (~10 s), listen for three blips.
+    3. The screen shows "Waiting for an instrument" or the 14_display page. Load another instrument, for example
+       tangle: within a second the screen shows [BENJOLIN] CS-5-4 with its labels, then its help pages.
+    4. Play for a few minutes; listen for anything different in the audio.
+    5. Bring back `display_report.txt` from the stick (load `14_display` once more first, so the report includes
+       the display's log and CPU figures).
 - **D3: firmware uf2_6.**
   - The launcher (`display = 1`) and the status sender.
   - Pages: PATCHES (selector helper: viewed vs. running), PARAMS (main/alt auto-switch; bars showing knob, held,

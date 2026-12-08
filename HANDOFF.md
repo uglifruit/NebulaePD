@@ -165,7 +165,10 @@ docs/manual/         00_*.md (front: selector + stick map) and NN_*.md sections 
 display/info/        companion-display help + knob/button mapping files, one pair per instrument (GENERATED from
                      the guides by `python tools/nebinfo.py`; rerun after editing a guide or adding an instrument
                      to its INSTRUMENTS table; `--check` + tools/nebinfo_tests.py). Format/lookup: display/infofiles.py,
-                     display/README.md. Nothing reads them yet (docs/DISPLAY.md)
+                     display/README.md
+display/             the companion display program (nebdisplay.py + nd_*.py, Python 2.7 + numpy, framebuffer), its
+                     fonts (tools/display_fonts.py) and launcher start.sh; sc/14_display.scd starts it with no
+                     firmware change. Tests: tools/display_tests.py, tools/display_launcher_test.sh (WSL). docs/DISPLAY.md
 docs/SC_IDEAS.md     Technobear's SC patches reviewed + SC instrument ideas (none built)
 docs/INSTRUMENT_IDEAS.md  Pd/Csound/SC/platform proposals + the owner's shortlist (first build: stretch)
 docs/NEXT_BUILDS.md  handoff for building the rest of the shortlist: status, queue, engine rules, definition of done

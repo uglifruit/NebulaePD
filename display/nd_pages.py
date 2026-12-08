@@ -1,0 +1,281 @@
+# Companion display: the pages (docs/DISPLAY.md 5.4b, the owner's layout). Python 2.7 / 3.
+#
+# KnobPage  [NICKNAME] badge  name . engine          CS-5-4
+#           the eight knobs where they sit on the panel: panel name, meaning (large), value ring, the other layer
+#           (small); Source held swaps main and alt. Five buttons along the bottom, lit = filled.
+# HelpPage  the instrument's help text, one screenful per page.
+# draw() paints everything; update() repaints only what changed (values, LEDs) and returns quickly otherwise.
+from __future__ import division
+
+import infofiles
+
+BG = (14, 17, 21)
+BAR = (27, 32, 39)
+TRACK = (44, 50, 58)
+TEXT = (238, 240, 242)
+DIM = (128, 136, 146)
+FAINT = (88, 95, 104)
+MAIN = (62, 196, 255)
+ALT = (255, 167, 51)
+EDGE = (66, 74, 84)
+W, H = 1024, 600
+HEADER = 58
+RING = 36
+# (knob, ring centre x, ring centre y, label width): the panel's arrangement, three columns
+KNOBS = [("speed", 430, 100, 230),
+         ("start", 52, 190, 220), ("size", 770, 190, 190),
+         ("density", 52, 300, 220), ("pitch", 430, 300, 230), ("overlap", 770, 300, 190),
+         ("blend", 240, 410, 220), ("window", 600, 410, 300)]
+BUTTONS = ("record", "file", "source", "reset", "freeze")
+BTN_TOP = 492
+NOT_USED = u"(not used)"
+
+
+def value_text(knob, v, layer):
+    if v is None:
+        return u"\u2013"
+    if layer == "alt":
+        return u"%d" % int(round(v * (32 if knob == "speed" else 100)))   # alt Speed = input gain 0..32
+    if knob == "pitch":
+        st = int(round((v - 0.6) * 60))                                     # 5 octaves over 0..1, click 0.6
+        return u"%+d" % st if st else u"0"
+    if knob == "speed":
+        return u"%+d" % int(round((v - 0.5) * 200))
+    return u"%d" % int(round(v * 100))
+
+
+class Info(object):
+    """What the pages show about the running instrument (from its map file, or generic)."""
+
+    def __init__(self, bank, instr, mp=None, help_text=None, pos=""):
+        self.bank, self.instr, self.pos = bank, instr, pos
+        self.map = mp or {"main": {}, "alt": {}, "extra_main": {}, "extra_alt": {}}
+        self.nick = self.map.get("nickname") or infofiles.key_of(instr or u"").upper().replace(u"_", u" ")
+        self.name = self.map.get("name") or instr or u""
+        self.engine = self.map.get("engine") or u""
+        self.help = help_text
+
+    def label(self, layer, control):
+        lab = self.map[layer].get(control, (u"", u""))[0]
+        if lab.lower() in (u"not used", u"(not used)"):
+            return NOT_USED
+        return lab
+
+    def button(self, layer, b, inst):
+        lab = self.map[layer].get(b, (u"", u""))[0]
+        if not lab and layer == "alt":
+            lab = self.map["main"].get(b, (u"", u""))[0]
+        # an instrument that reports a state names it: /display/file 2 + file.values -> the third value
+        v = inst.get(b) if inst else None
+        if v is not None:
+            values = self.map["extra_main"].get(b + ".values")
+            if values and isinstance(v, (int, float)):
+                names = [n.strip() for n in values.split(u",")]
+                i = int(v)
+                if 0 <= i < len(names):
+                    return u"%s: %s" % (lab, names[i]) if lab else names[i]
+            elif not isinstance(v, (int, float)):
+                return u"%s: %s" % (lab, v) if lab else v
+        return lab
+
+    def note(self, layer, b):
+        if layer == "alt" and b in self.map["alt"]:
+            return u""
+        return self.map["extra_main"].get(b + ".note", u"")
+
+
+class KnobPage(object):
+    def __init__(self, canvas):
+        self.c = canvas
+        self.shown = {}            # knob -> what its ring shows now (to skip unchanged ones)
+        self.shown_small = {}
+        self.small_at = {}         # knob -> where its small number goes (x, y, colour), None = no other label
+        self.shown_leds = {}
+        self.live = False          # set by the App before drawing
+
+    def colours(self, layer):
+        return (ALT, MAIN) if layer == "alt" else (MAIN, ALT)
+
+    def header(self, info, layer, live):
+        c = self.c
+        c.fill(0, 0, W, HEADER, BAR)
+        title = u"[%s]" % info.nick
+        font = "bold36"
+        for f in ("bold36", "bold32", "bold28", "bold24"):         # a long nickname shrinks to fit
+            font = f
+            if c.width(f, title) <= 430:
+                break
+        th = c.fonts[font].h
+        x = 18 + c.text(font, title, 18, (HEADER - th) // 2, TEXT, BAR) + 16
+        colour = ALT if layer == "alt" else MAIN
+        badge = u"ALT  (Source held)" if layer == "alt" else u"MAIN"
+        bw = c.width("bold17", badge) + 20
+        c.fill(x, 17, bw, 26, colour)
+        c.text("bold17", badge, x + 10, 19, BG, colour)
+        sub = info.name + (u"  \u00b7  " + info.engine if info.engine else u"")
+        if not live:
+            sub += u"  \u00b7  labels only"
+        c.text("reg17", sub, x + bw + 18, 20, DIM, BAR)
+        if info.pos:
+            pw = c.width("bold32", info.pos)
+            c.text("bold32", info.pos, W - 18 - pw, (HEADER - c.fonts["bold32"].h) // 2, TEXT, BAR)
+
+    def draw(self, info, state):
+        c = self.c
+        layer = "alt" if state.layer == "alt" else "main"
+        c.fill(0, 0, W, H, BG)
+        self.header(info, layer, self.live)
+        self.shown = {}
+        self.shown_small = {}
+        for knob, cx, cy, lw in KNOBS:
+            self.knob_text(info, layer, knob, cx, cy, lw, state)
+            self.knob_ring(info, layer, knob, cx, cy, state, force=True)
+        self.shown_leds = {}
+        self.buttons(info, layer, state, force=True)
+
+    def update(self, info, state, changes):
+        layer = "alt" if state.layer == "alt" else "main"
+        if "values" in changes:
+            for knob, cx, cy, lw in KNOBS:
+                self.knob_ring(info, layer, knob, cx, cy, state)
+                self.knob_small(info, layer, knob, state)
+        if "leds" in changes or "inst" in changes:
+            self.buttons(info, layer, state, force="inst" in changes)
+
+    # ---- one knob
+    def values(self, layer, knob, state):
+        big = state.alt.get(knob) if layer == "alt" else state.main.get(knob)
+        small = state.main.get(knob) if layer == "alt" else state.alt.get(knob)
+        return (big[0] if big else None), (big[1] if big else None), (small[0] if small else None)
+
+    def knob_ring(self, info, layer, knob, cx, cy, state, force=False):
+        """The ring and its number; the caption above the label only when the pickup state changes."""
+        c = self.c
+        v, pot, _ = self.values(layer, knob, state)
+        lab = info.label(layer, knob)
+        colour = self.colours(layer)[0] if lab != NOT_USED else FAINT
+        held = state.held == knob and pot is not None and v is not None and abs(pot - v) > 0.01
+        key = (None if v is None else int(round(v * 100)), colour, int(round(pot * 100)) if held else None)
+        old = self.shown.get(knob)
+        if not force and old == key:
+            return
+        self.shown[knob] = key
+        bipolar = knob == "speed" and layer == "main"
+        tile = c.ring_with_text(v, colour, TRACK, BG, "bold19", value_text(knob, v, layer), TEXT, RING, 7, bipolar)
+        size = tile.shape[0]
+        c.blit(tile, cx - size // 2, cy - size // 2)
+        if held:
+            x, y = c.on_ring(cx, cy, RING, pot)
+            d = c.dot_tile(BG, TEXT, BG)
+            c.blit(d, x - d.shape[1] // 2, y - d.shape[0] // 2)
+        was_held = old is not None and old[2] is not None
+        if force or held != was_held:
+            cap = knob.upper() + (u"   turn to pick up \u25c2" if held else u"")
+            c.fill(cx + RING + 14, cy - 42, 260, 18, BG)
+            c.text("reg14", cap, cx + RING + 14, cy - 42, TEXT if held else DIM, BG)
+
+    def knob_text(self, info, layer, knob, cx, cy, lw, state):
+        """Label (large) and the other layer's label (small): drawn once per page; numbers by knob_small."""
+        c = self.c
+        lab = info.label(layer, knob) or knob
+        lines = c.fonts["bold22"].fit(lab, lw, 2)
+        y = cy - 22
+        for ln in lines:
+            c.text("bold22", ln, cx + RING + 14, y, FAINT if lab == NOT_USED else TEXT, BG)
+            y += 25
+        y = max(y + 2, cy + 20)
+        x = cx + RING + 14
+        other = "main" if layer == "alt" else "alt"
+        slab = info.label(other, knob)
+        if slab:
+            col = self.colours(layer)[1]
+            x += c.text("reg15", u"%s %s \u00b7 " % (other, c.fonts["reg15"].fit(slab, lw - 60, 1)[0]), x, y, col, BG)
+            self.small_at[knob] = (x, y, col)
+        else:
+            c.text("reg15", other + u" \u2014", x, y, FAINT, BG)
+            self.small_at[knob] = None
+        self.knob_small(info, layer, knob, state)
+
+    def knob_small(self, info, layer, knob, state):
+        """The other layer's number, small (the only part of the small line that changes)."""
+        at = self.small_at.get(knob)
+        if at is None:
+            return
+        other = "main" if layer == "alt" else "alt"
+        _, _, sv = self.values(layer, knob, state)
+        vt = value_text(knob, sv, other)
+        if self.shown_small.get(knob) == vt:
+            return
+        self.shown_small[knob] = vt
+        x, y, col = at
+        self.c.fill(x, y, 44, 19, BG)
+        self.c.text("reg15", vt, x, y, col, BG)
+
+    # ---- buttons
+    def buttons(self, info, layer, state, force=False):
+        c = self.c
+        bw = (W - 18 * 2 - 12 * 4) // 5
+        for i, b in enumerate(BUTTONS):
+            on = state.leds.get(b, 0) >= 0.5
+            if not force and self.shown_leds.get(b) == on:
+                continue
+            self.shown_leds[b] = on
+            x0 = 18 + i * (bw + 12)
+            lab = info.button(layer, b, state.inst)
+            note = info.note(layer, b)
+            face = TEXT if on else BAR
+            c.fill(x0, BTN_TOP, bw, H - 14 - BTN_TOP, EDGE)
+            c.fill(x0 + 2, BTN_TOP + 2, bw - 4, H - 18 - BTN_TOP, face)
+            c.text("reg14", b.upper(), x0 + 12, BTN_TOP + 7, BG if on else DIM, face)
+            lines = c.fonts["bold21"].fit(lab or u"\u2014", bw - 24, 1 if note else 2)
+            y = BTN_TOP + 28 if (len(lines) == 2 or note) else BTN_TOP + 38
+            for ln in lines:
+                c.text("bold21", ln, x0 + 12, y, BG if on else (TEXT if lab else FAINT), face)
+                y += 25
+            if note:
+                c.text("reg15", c.fonts["reg15"].fit(note, bw - 24, 1)[0], x0 + 12, y + 2, BG if on else DIM, face)
+
+
+class HelpPage(object):
+    LINES = 25
+
+    def __init__(self, canvas):
+        self.c = canvas
+        self.live = False
+
+    def pages(self, info):
+        if not info.help:
+            return 1
+        n = len(info.help.split(u"\n"))
+        return max(1, -(-n // self.LINES))
+
+    def draw(self, info, state, page=0):
+        c = self.c
+        c.fill(0, 0, W, H, BG)
+        KnobPage(c).header(info, "main", self.live)
+        total = self.pages(info)
+        tag = u"HELP %d/%d" % (page + 1, total)
+        c.text("bold17", tag, W - 18 - c.width("bold17", tag), HEADER + 8, DIM, BG)
+        if not info.help:
+            c.text("bold22", u"No help file for this instrument.", 40, 120, DIM, BG)
+            c.text("reg17", u"Help files are made from the guides by tools/nebinfo.py (display/info/).", 40, 160,
+                   FAINT, BG)
+            return
+        lines = info.help.split(u"\n")[page * self.LINES:(page + 1) * self.LINES]
+        y = HEADER + 10
+        for ln in lines:
+            if ln.strip():
+                c.text("mono16", ln.rstrip()[:110], 24, y, TEXT, BG)
+            y += 21
+
+
+def warm_list():
+    """Every ring tile the knob page can need, to make while idle (so a turning knob never waits for one)."""
+    out = []
+    for q in range(0, 101):
+        v = q / 100.0
+        out.append((v, MAIN, False))
+        out.append((v, ALT, False))
+        out.append((v, MAIN, True))
+        out.append((v, FAINT, False))
+    return out

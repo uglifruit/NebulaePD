@@ -12,3 +12,8 @@ bt/** text eol=lf
 bt/README.txt text eol=crlf
 bt/settings.txt text eol=crlf
 tools/*.sh text eol=lf
+# companion display: runs on the module (sh, python2), so LF always; the fonts are binary
+display/*.sh text eol=lf
+display/*.py text eol=lf
+display/fonts/*.bin binary
+sc/*.scd text eol=lf

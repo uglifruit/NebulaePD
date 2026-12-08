@@ -1,8 +1,21 @@
-# display/: files for the companion display (nothing reads them yet)
+# display/: the companion display (program, fonts, help files)
 
-The future HDMI companion display ([`docs/DISPLAY.md`](../docs/DISPLAY.md)) shows each instrument's knob and button
-names and its guide. This folder is laid out as it would sit on the stick (`display/` in the stick root). The
-firmware ignores it today; a later firmware would mirror it to `/home/alarm/display/`.
+The HDMI companion display ([`docs/DISPLAY.md`](../docs/DISPLAY.md)) shows the running instrument's knobs, buttons
+and guide. This folder goes on the stick as it is (`display/` in the stick root, without `__pycache__`), with
+`sc/14_display.scd` in the stick root: that SC patch runs `start.sh`, which copies the folder to RAM and starts
+`nebdisplay.py` (DISPLAY.md §7, D1 + D2). The firmware itself ignores the folder.
+
+| File | What it is |
+|---|---|
+| `start.sh` | The launcher: copy to RAM, python2 check, report to `display_report.txt` on the stick, start at idle priority |
+| `nebdisplay.py` | The display program (Python 2.7 + numpy on the module) |
+| `nd_fb.py`, `nd_font.py`, `nd_canvas.py`, `nd_pages.py`, `nd_status.py` | Its screen, fonts, drawing, pages, and what it listens to |
+| `infofiles.py` | Reads the help and mapping files below |
+| `fonts/` | Bitmap fonts made by `tools/display_fonts.py` from DejaVu (free licence, `fonts/LICENSE.txt`) |
+| `info/` | Help and mapping files, generated from the guides |
+| `nicknames.txt` | Yours: the titles on screen |
+
+Tests: `python tools/display_tests.py`, and `tools/display_launcher_test.sh` in WSL.
 
 ## info/: one pair of files per instrument (59 so far)
 | File | What it is |
