@@ -162,6 +162,10 @@ Nebulae PD instruments.odt   THE OWNER'S instrument manual (LibreOffice; theirs 
 docs/manual/         00_*.md (front: selector + stick map) and NN_*.md sections appended to the owner's ODT by
                      tools/manual_odt.py -> docs/manual/Nebulae instruments.odt (+ .pdf). Update the stick map when
                      the stick changes; new instrument guides go here as NN_name.md (or "@include ../X.md")
+display/info/        companion-display help + knob/button mapping files, one pair per instrument (GENERATED from
+                     the guides by `python tools/nebinfo.py`; rerun after editing a guide or adding an instrument
+                     to its INSTRUMENTS table; `--check` + tools/nebinfo_tests.py). Format/lookup: display/infofiles.py,
+                     display/README.md. Nothing reads them yet (docs/DISPLAY.md)
 docs/SC_IDEAS.md     Technobear's SC patches reviewed + SC instrument ideas (none built)
 docs/INSTRUMENT_IDEAS.md  Pd/Csound/SC/platform proposals + the owner's shortlist (first build: stretch)
 docs/NEXT_BUILDS.md  handoff for building the rest of the shortlist: status, queue, engine rules, definition of done

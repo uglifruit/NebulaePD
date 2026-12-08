@@ -1,6 +1,6 @@
 # Companion display: feasibility assessment (HDMI screen for the selector, help, parameters, visualiser)
 
-Written 2026-12-08. **Nothing is built and the firmware is unchanged.** This page answers the owner's brief:
+Written 2026-12-08. **The firmware is unchanged.** Only the help and mapping files exist (§5.4). This page answers the owner's brief:
 an optional external HDMI screen with its own power and optional USB touch. It would show:
 - the instrument selector;
 - per-instrument help;
@@ -191,39 +191,25 @@ corrects one point it missed (§2.2).
 - **To switch it off:** `display = 0` (the default) in `neb_options.txt`.
 - **A firmware revert removes the launcher;** the files on the card just sit there.
 
-### 5.4 Help files and labels
+### 5.4 Help files and labels (built 2026-12-08: `display/info/`)
+- **Built:** 59 instruments, two files each, generated from the guides by `python tools/nebinfo.py`. The format,
+  the lookup and the commands are in [`display/README.md`](../display/README.md).
+  - `<key>.map.txt`: a label and a description for every knob and button, main and alt, plus `.default`, `.led`
+    and `.values` (File's states, e.g. veil's six algorithms).
+  - `<key>.help.txt`: the guide as plain text.
+- **Format:** plain `name = value` text, so the owner can edit it, it's tolerant of mistakes, and the standard
+  library reads it (no JSON). Reader: `display/infofiles.py`, Python 2/3.
+- **Lookup:** the key is the name without the stick's ordering prefix or version (`015_veil` → `veil`), so
+  renumbering doesn't break it. A different stick name goes in an `aliases` line (gloop is `E_echo`).
 - **Where:**
-  - a `display/` folder on the stick holds the program, the font and `info/<instrument name>.txt`;
+  - a `display/` folder on the stick holds the program, the font and `info/`;
   - at each load it is mirrored to `/home/alarm/display/` by `stickfolders.py` (uf2_4), generalised from audio-only
     to any file;
-  - factory instruments get help files shipped with the program.
-- **Format:** plain text, so the owner can edit it, it's tolerant of mistakes, and the standard library reads it (no
-  JSON).
-  ```
-  name = veil
-  engine = Csound
-  about = A drone voice with six algorithms, formants, overtones and motion
-  start = OVERTONES | timbre scan
-  size = FORMANT | dark .. bright
-  density = SPREAD | one line .. a swarm
-  density.alt = ...                 # alt-layer label, same shape
-  file = ALGORITHM
-  file.values = Swarm, Choir, Overtone stack, FM pair, Ring, Resonant noise
-  freeze = HOLD
-  reset = RANDOMISE
-  [help]
-  Free text, shown on the HELP page, scrollable...
-  ```
-- **Ours are generated, not written:**
-  - every guide in `docs/manual/*.md` has the same shape: a "Panel map" with `start = LABEL` lines, then Controls and
-    Button tables;
-  - a `tools/nebinfo.py` would turn each guide into its help file (labels from the panel map, the whole guide as
-    help text);
-  - all 50+ instruments get one, and the stick manifest workflow copies them.
+  - nothing reads it yet, and the firmware ignores the folder.
 - **No file:** generic panel names (Speed, Pitch, Start, Size, Density, Overlap, Blend, Window; the same with "alt"),
   live values, and "no help for this instrument".
-- **Third-party instruments:** work unchanged with the generic page; anyone can add a help file without touching
-  the DSP.
+- **Third-party instruments:** work unchanged with the generic page; anyone can write a `.map.txt` without
+  touching the DSP.
 
 ### 5.5 Instrument state feedback (optional, per instrument)
 - **Protocol:** OSC `/display/<key> <number or string>` to UDP `127.0.0.1:3100`, sent when a state changes (and

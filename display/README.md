@@ -1,0 +1,66 @@
+# display/: files for the companion display (nothing reads them yet)
+
+The future HDMI companion display ([`docs/DISPLAY.md`](../docs/DISPLAY.md)) shows each instrument's knob and button
+names and its guide. This folder is laid out as it would sit on the stick (`display/` in the stick root). The
+firmware ignores it today; a later firmware would mirror it to `/home/alarm/display/`.
+
+## info/: one pair of files per instrument (59 so far)
+| File | What it is |
+|---|---|
+| `<key>.map.txt` | The mapping: a short label and the full description for every knob and button, main and alt layer, plus defaults, LED meanings and File's states (`file.values`) where the guide gives them |
+| `<key>.help.txt` | The whole guide as plain text (UTF-8, wrapped at 76 columns, panel maps kept as drawn) |
+
+They are **generated** from the guides (`docs/manual/*.md`, `patches/*_README.md`, `docs/STORYTELLER.md`):
+```
+python tools/nebinfo.py            # rewrite display/info/
+python tools/nebinfo.py --check    # are they up to date?
+python tools/nebinfo.py --show veil
+python tools/nebinfo_tests.py
+```
+Edit the guide, not the generated file. A new instrument gets a line in `INSTRUMENTS` in `tools/nebinfo.py`.
+
+**Instruments without a pair:**
+- `01_sctest`, the test patches and the utilities (no guide);
+- third-party instruments that you add later.
+
+The display shows the generic panel names for these. Anyone can write a `.map.txt` by hand in the same format.
+
+## The key and finding a file
+- `<key>` is the instrument's name without the stick's ordering prefix or a version (`infofiles.key_of`):
+  - `015_veil` → `veil`;
+  - `J_resonator` → `resonator`;
+  - `005_realms_v1.0` → `realms`;
+  - `02_sc_drift` → `sc_drift`.
+- The factory names (`a_granularlooper`, …) start with a lower-case letter and are kept whole.
+- So renumbering the stick doesn't break the lookup.
+- An instrument with a different name on the stick lists it in its map file's `aliases` line. For example, gloop is
+  `E_echo` on the stick, so `gloop.map.txt` has `aliases = echo`. `infofiles.Index(folder).find(name)` tries the
+  name, its key, then the aliases.
+
+## Map file format
+```
+name = veil
+engine = Csound                     Csound | Pd | SuperCollider
+bank = user                         factory | user | puredata | supercollider
+title = veil: a drone voice with six algorithms, formants, overtones and motion
+about = A Csound drone voice and effect. ...
+
+[main]
+start = OVERTONES | Overtones: the timbre scan (see the table)
+file = ALGORITHM | Next algorithm (six go round); the old one fades out
+file.values = Swarm, Choir, Overtone stack, FM pair, Ring, Resonant noise
+freeze = HOLD | Hold: the motion and the glide stop exactly where they are
+freeze.led = on = held
+
+[alt]
+start = Stereo width | Stereo width
+start.default = medium
+```
+- Controls: `pitch speed start size density overlap window blend record file source reset freeze`, plus `eol`.
+- `label | description`. The label is the panel map's name where the guide has one, otherwise the start of the
+  description.
+- Extras: `.default`, `.led`, `.values`. The values give names to the numbers an instrument sends back
+  (`/display/file 2` = Overtone stack, DISPLAY.md §5.5).
+- `#` starts a comment.
+- `display/infofiles.py` reads it. It is plain Python 2/3 for the module, and keeps unknown keys, so the format can
+  grow.
