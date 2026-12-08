@@ -247,7 +247,13 @@ corrects one point it missed (§2.2).
   drawn at run time: every ring value, label and button is pre-rendered once per instrument load into opaque tiles
   (the background is one flat colour, so no blending), and a change is one tile copy into the framebuffer.
 
-### 5.5 Instrument state feedback (optional, per instrument)
+### 5.5 Instrument state feedback (optional, per instrument; not planned)
+**Owner's decision (2026-12-08): the display stays patch-agnostic.** Nothing may require changing an instrument.
+Internal states (which algorithm, which filter mode) exist only inside a patch: our Csound instruments count File
+presses themselves (`gkfilestate` edges in veil, tangle, prism, quartet), and Pd patches do the same, so the firmware
+never knows them, and counting presses in the display would drift. So no instrument gets these messages. The display
+keeps understanding them (inert unless something sends one), for an instrument that might opt in one day.
+
 - **Protocol:** OSC `/display/<key> <number or string>` to UDP `127.0.0.1:3100`, sent when a state changes (and
   ideally again every second, so a restarted display catches up).
 - **A number can be named by the help file:** `/display/file 2` plus `file.values = …` shows "Choir". This keeps
@@ -361,8 +367,9 @@ corrects one point it missed (§2.2).
   - Tests: 16 new firmware tests, including the real controlhandler + ui + sender driving the real display
     program; `tools/display_tests.py` 21.
   - Not done yet: `/fw/files` (the Csound audio file names on File).
-- **D4: state feedback.** `_display.pd`, the SC snippet and the Csound route; added to our instruments through the
-  generators, a few at a time.
+- **D4: state feedback: dropped** (the owner wants the display patch-agnostic, §5.5). Patch-agnostic instead: a
+  CV arc on each knob ring (the firmware already sends each knob's CV), a control-history page, and the factory
+  instruments' file names (they use the firmware's own File index).
 - **D5: visualiser.** Control history first (free), then audio taps for chosen instruments.
 - **D6: touch.** Tabs and scrolling; touch loading only if it's still wanted.
 
