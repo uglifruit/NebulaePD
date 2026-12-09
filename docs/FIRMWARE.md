@@ -10,7 +10,7 @@ Goal: a custom Nebulae firmware for the owner's **Pi 4** unit (stock v2.1.2) wit
 Pitch, fixes, Pd externals copied from the stick, `_`-prefixed abstractions hidden from the selector) → `uf1b` (back-channel) → `uf2` (SuperCollider).
 
 ## To do
-**Built 2026-12-09, not on the stick yet: uf2_8.** Only `displaysender.py` and the VERSION line differ from uf2_7.
+**On the stick 2026-12-09, waiting for the install boot: uf2_8.** Only `displaysender.py` and the VERSION line differ from uf2_7.
 An alt knob waiting for pickup now sends the value it holds (the knob plus the pickup gap, the same reckoning as the
 LED guide) instead of the channel's stale reading. The display then shows the ring at that value with the ball at the
 knob, as for a main knob, instead of "-" (the owner: "as soon as I touch the knob it clearly knows the value ... the
