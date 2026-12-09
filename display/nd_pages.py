@@ -55,6 +55,7 @@ class Info(object):
 
     def __init__(self, bank, instr, mp=None, help_text=None, pos=""):
         self.bank, self.instr, self.pos = bank, instr, pos
+        self.known = mp is not None        # a map file: a control it doesn't list is one the instrument doesn't use
         self.map = mp or {"main": {}, "alt": {}, "extra_main": {}, "extra_alt": {}}
         self.nick = self.map.get("nickname") or infofiles.key_of(instr or u"").upper().replace(u"_", u" ")
         self.name = self.map.get("name") or instr or u""
@@ -65,6 +66,8 @@ class Info(object):
         lab = self.map[layer].get(control, (u"", u""))[0]
         if lab.lower() in (u"not used", u"(not used)"):
             return NOT_USED
+        if not lab and self.known and control in [k for k, _, _, _ in KNOBS]:
+            return NOT_USED                  # the guide lists every knob the instrument uses (cauldron: two alts)
         return lab
 
     def button(self, layer, b, inst):
@@ -236,7 +239,10 @@ class KnobPage(object):
         x = cx + RING + 18
         other = "main" if layer == "alt" else "alt"
         slab = info.label(other, knob)
-        if slab:
+        if slab == NOT_USED:
+            c.text("reg15", other + u" not used", x, y, FAINT, BG)
+            self.small_at[knob] = None
+        elif slab:
             col = self.colours(layer)[1]
             x += c.text("reg15", u"%s %s \u00b7 " % (other, c.fonts["reg15"].fit(slab, lw - 60, 1)[0]), x, y, col, BG)
             self.small_at[knob] = (x, y, col)
@@ -276,10 +282,15 @@ class KnobPage(object):
             c.fill(x0, BTN_TOP, bw, H - 14 - BTN_TOP, LIT_EDGE if on else EDGE)
             c.fill(x0 + 2, BTN_TOP + 2, bw - 4, H - 18 - BTN_TOP, face)
             c.text("reg14", b.upper(), x0 + 12, BTN_TOP + 7, LIT_EDGE if on else DIM, face)
-            lines = c.fonts["bold21"].fit(lab or u"\u2014", bw - 24, 1 if note else 2)
+            # a long single word (WOW&FLUTTER) steps down a size or two before it is cut short
+            bf = "bold21"
+            for bf in ("bold21", "bold19", "bold17"):
+                if all(c.width(bf, w) <= bw - 24 for w in (lab or u"\u2014").split()):
+                    break
+            lines = c.fonts[bf].fit(lab or u"\u2014", bw - 24, 1 if note else 2)
             y = BTN_TOP + 28 if (len(lines) == 2 or note) else BTN_TOP + 38
             for ln in lines:
-                c.text("bold21", ln, x0 + 12, y, TEXT if lab else FAINT, face)
+                c.text(bf, ln, x0 + 12, y, TEXT if lab else FAINT, face)
                 y += 25
             if note:
                 c.text("reg15", c.fonts["reg15"].fit(note, bw - 24, 1)[0], x0 + 12, y + 2, DIM, face)

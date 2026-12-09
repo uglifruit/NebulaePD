@@ -355,6 +355,21 @@ class TestPages(unittest.TestCase):
         self.assertEqual(app.tagline("E_echo"), "A 4-head looper")
         self.assertEqual(app.tagline("14_display"), "")
 
+    def test_unused_alt_knobs_say_so(self):
+        app, fb = app_for(("user", "018_cauldron"))
+        app.step(0.0)
+        packets(app.state, 1.0, held="", instr=("user", "018_cauldron"))
+        app.step(1.0)
+        save(fb, "16_bruxa_main.png")
+        self.assertEqual(app.info.nick, "BRUXA")
+        self.assertEqual(app.info.label("alt", "start"), nd_pages.NOT_USED)       # cauldron uses two alts
+        self.assertEqual(app.info.label("alt", "window"), "Reverb size")
+        self.assertIsNone(app.knobs.small_at["start"])                           # "alt not used", no number
+        self.assertIsNotNone(app.knobs.small_at["window"])                       # "alt Reverb size . 40"
+        app2, _ = app_for(("supercollider", "14_display"))                       # no map file: generic names
+        app2.step(0.0)
+        self.assertEqual(app2.info.label("alt", "start"), "")
+
     def test_other_screen_sizes(self):
         for w, h, bpp in ((1920, 1080, 16), (800, 480, 32), (1280, 720, 16)):
             app, fb = app_for(fb=nd_fb.ArrayFB(w, h, bpp))

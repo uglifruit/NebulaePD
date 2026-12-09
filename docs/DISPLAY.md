@@ -388,6 +388,11 @@ keeps understanding them (inert unless something sends one), for an instrument t
      table, or one paragraph; `tools/nebinfo.py` now reads both (no guide changed);
   4. a short tap on File / Reset didn't always show: uf2_7 remembers a press between packets;
   5. a lit button was a bright white block (a clock on Reset strobed): now a soft blue-grey face with a blue edge.
+  6. bruxa (cauldron) "isn't showing alt meanings or values on the main page": it uses only alt Window and alt Blend
+     (and the input gain); the others now say "alt not used" (grey "(not used)" in the ALT view) instead of
+     "alt -" or the panel name. An instrument with a map file lists every knob it uses, so a missing one is unused;
+     no map file = generic names. The values were the uf2_7 "-" (gone with uf2_8). A long one-word button name
+     (WOW&FLUTTER) now steps down a font size before it is cut short.
 - **D3: firmware uf2_6, built 2026-12-08** (install and test: `docs/FIRMWARE.md`, "To do").
   - `displaysender.py`: the §5.2 messages from `ui.update()` (changes at most every 0.1 s, everything every 1 s,
     cached values only), load events from `nebulae.py`, and the launcher in `fileloader.reload` (runs
