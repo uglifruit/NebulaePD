@@ -188,16 +188,6 @@ class TestPages(unittest.TestCase):
         self.assertEqual(app.info.nick, "GLOOP")
         self.assertEqual(app.info.pos, "PD-1-5")
 
-    def test_help_pages_cycle_without_values(self):
-        app, fb = app_for(("user", "015_veil"))
-        app.step(0.0)
-        self.assertEqual(app.page, ("knob", 0))
-        app.step(nebdisplay.KNOB_SECONDS + 0.1)
-        self.assertEqual(app.page, ("help", 0))
-        save(fb, "5_veil_help.png")
-        app.step(nebdisplay.KNOB_SECONDS + nebdisplay.HELP_SECONDS + 0.2)
-        self.assertEqual(app.page, ("help", 1))
-
     def test_live_stays_on_knobs(self):
         app, fb = app_for(("user", "015_veil"))
         app.step(0.0)
@@ -237,26 +227,6 @@ class TestPages(unittest.TestCase):
         app.state.apply(nd_status.parse(nd_status.message("/fw/layer", "main")), now=1.5)
         app.step(1.5)
         self.assertEqual(app.page[0], "knob")                      # the selector closed
-
-    def test_idle_help_with_live_values(self):
-        app, fb = app_for(("user", "015_veil"))
-        app.step(0.0)
-        packets(app.state, 0.0, instr=("user", "015_veil"))
-        app.step(0.0)
-        t = 0.0
-        while t < nebdisplay.IDLE_HELP - 1:                         # the same values every 0.5 s: no change
-            t += 0.5
-            packets(app.state, t, instr=("user", "015_veil"))
-            app.step(t)
-        self.assertEqual(app.page, ("knob", 0))
-        t += 2.0
-        packets(app.state, t, instr=("user", "015_veil"))
-        app.step(t)
-        self.assertEqual(app.page, ("help", 0))                    # a pause on the panel: the help
-        t += 0.5
-        packets(app.state, t, seed=77, instr=("user", "015_veil"))  # a knob moves
-        app.step(t)
-        self.assertEqual(app.page, ("knob", 0))
 
     def test_loading_and_failed_in_header(self):
         app, fb = app_for()
@@ -330,6 +300,59 @@ class TestPages(unittest.TestCase):
         face = int(fb.pixels[560, x0 + 100])
         self.assertNotEqual(face, nd_canvas.rgb565(nd_pages.TEXT))               # not the bright white any more
         self.assertEqual(face, nd_canvas.rgb565(nd_pages.LIT))
+
+    def hold_source(self, app, t0, seconds, turn=None):
+        """Source held from t0 for `seconds`, packets every 0.1 s; turn = (knob, new pot) part way through."""
+        t = t0
+        while t <= t0 + seconds:
+            alt = [0.5, 0.5] * 8
+            if turn and t > t0 + seconds / 2:
+                i = nd_status.KNOBS.index(turn[0])
+                alt[i * 2 + 1] = turn[1]
+            for m in (nd_status.message("/fw/layer", "alt"), nd_status.message("/fw/alt", *alt)):
+                app.state.apply(nd_status.parse(m), now=t)
+            app.step(t)
+            t += 0.1
+        return t
+
+    def test_quick_reference_on_a_still_hold(self):
+        app, fb = app_for()
+        app.step(0.0)
+        packets(app.state, 0.5)
+        app.step(0.5)
+        t = self.hold_source(app, 1.0, 1.5)
+        self.assertEqual(app.page[0], "knob")                          # 1.5 s: still the ALT view
+        t = self.hold_source(app, t, 1.0)
+        self.assertEqual(app.page[0], "quickref")                      # 2 s still: the card
+        save(fb, "15_quickref_tangle.png")
+        app.state.apply(nd_status.parse(nd_status.message("/fw/layer", "main")), now=t)
+        app.step(t)
+        self.assertEqual(app.page[0], "knob")                          # let go: back
+
+    def test_no_card_when_a_knob_turns(self):
+        app, fb = app_for()
+        app.step(0.0)
+        packets(app.state, 0.5)
+        app.step(0.5)
+        self.hold_source(app, 1.0, 4.0, turn=("size", 0.8))            # an alt knob turned during the hold
+        self.assertEqual(app.page[0], "knob")
+
+    def test_holds_and_combos(self):
+        app, fb = app_for(("user", "025_tangle"))
+        app.step(0.0)
+        items = dict(nd_pages.holds(app.info))
+        self.assertIn("held 1 s = back to Classic", items.get("File", ""))
+        app2, _ = app_for(("puredata", "E_echo"))
+        app2.step(0.0)
+        combos = dict(nd_pages.holds(app2.info))
+        self.assertTrue(combos.get("Source + Record", "").lower().startswith("clear"))   # gloop: alt Record
+
+    def test_selector_taglines(self):
+        app, fb = app_for()
+        app.step(0.0)
+        self.assertEqual(app.tagline("025_tangle"), "Two oscillators tangled through a shift register")
+        self.assertEqual(app.tagline("E_echo"), "A 4-head looper")
+        self.assertEqual(app.tagline("14_display"), "")
 
     def test_other_screen_sizes(self):
         for w, h, bpp in ((1920, 1080, 16), (800, 480, 32), (1280, 720, 16)):

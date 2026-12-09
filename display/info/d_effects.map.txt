@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = d_effects
 nickname = DELAY + REVERB
+tagline = Qu-Bit's delay into reverb
 engine = Csound
 bank = factory
 title = d_effects: Qu-Bit's delay and reverb

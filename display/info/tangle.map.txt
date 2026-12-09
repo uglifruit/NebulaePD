@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = tangle
 nickname = BENJOLIN
+tagline = Two oscillators tangled through a shift register
 engine = Csound
 bank = user
 title = tangle: two oscillators tangled through a shift register

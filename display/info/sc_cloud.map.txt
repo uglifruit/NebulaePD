@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = sc_cloud
 nickname = GRAIN CLOUD
+tagline = Granular clouds from the input
 engine = SuperCollider
 bank = supercollider
 title = sc_cloud: granular clouds from the input

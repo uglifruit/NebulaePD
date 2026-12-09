@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = morph
 nickname = CROSS-SYNTH
+tagline = Spectral morphing / cross-synthesis
 engine = Csound
 bank = user
 title = morph — spectral morphing and cross-synthesis

@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = glitch
 nickname = WORKSHOP GLITCH
+tagline = A clocked beat-repeater and breakbeat slicer
 engine = Pd
 bank = puredata
 title = 04_glitch — clock-synced beat-repeater for the Nebulae (user guide)

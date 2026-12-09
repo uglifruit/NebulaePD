@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = sc_snap
 nickname = SCALE SNAP
+tagline = Pulls any sound onto a scale or chord
 engine = SuperCollider
 bank = supercollider
 title = sc_snap: pull any sound onto a scale

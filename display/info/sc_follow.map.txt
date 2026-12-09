@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = sc_follow
 nickname = HARMONISER
+tagline = Listens and plays a harmony along
 engine = SuperCollider
 bank = supercollider
 title = sc_follow — it listens and plays along

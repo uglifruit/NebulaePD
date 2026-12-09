@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = cauldron
 nickname = BRUXA
+tagline = Your sound poured into a time/filter experiment
 engine = Csound
 bank = user
 title = cauldron: your sound poured into a time/filter experiment

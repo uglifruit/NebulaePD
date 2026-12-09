@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = veil
 nickname = VHIKK X
+tagline = A drone voice with six algorithms
 engine = Csound
 bank = user
 title = veil: a drone voice with six algorithms, formants, overtones and motion

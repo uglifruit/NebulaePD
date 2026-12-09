@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = avalon
 nickname = TERRARIUM
+tagline = Ian Hoogeboom's wavetable morph oscillator
 engine = Csound
 bank = user
 title = AVALON: a morphing wavetable oscillator

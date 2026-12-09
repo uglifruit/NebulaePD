@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = pearls
 nickname = BEADS
+tagline = Mutable Instruments Beads, ported
 engine = Csound
 bank = user
 title = pearls — Mutable Instruments Beads on the Nebulae

@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = sc_drift
 nickname = DRONE PAD
+tagline = A drone / pad
 engine = SuperCollider
 bank = supercollider
 title = sc_drift: a drone / pad

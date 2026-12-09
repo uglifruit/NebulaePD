@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = shift
 nickname = FREQ SHIFTER
+tagline = A frequency shifter in a feedback delay
 engine = Pd
 bank = puredata
 title = shift: frequency shifter in a feedback delay

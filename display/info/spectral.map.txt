@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = spectral
 nickname = SPECTRAL CLOUDS
+tagline = Spectral Clouds+
 engine = Pd
 bank = puredata
 title = 05_spectral — Spectral Clouds+ for the Nebulae (user guide)

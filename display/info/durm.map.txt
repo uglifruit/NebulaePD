@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = durm
 nickname = DURM
+tagline = Eli Pechman's four-voice drum machine
 engine = Pd
 bank = puredata
 title = Durm: a four-voice drum machine

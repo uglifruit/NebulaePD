@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = reconetc
 nickname = RECONETC!
+tagline = Radek Rudnicki's generative dual sample slicer
 engine = Pd
 bank = puredata
 title = ReconetC!: a generative dual sample slicer

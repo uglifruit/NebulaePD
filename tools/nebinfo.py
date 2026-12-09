@@ -433,6 +433,8 @@ def map_text(key, engine, bank, aliases, src, data):
              "name = " + key, "nickname = " + data.get("nickname", key.upper())]
     if aliases:
         lines.append("aliases = " + aliases)
+    if data.get("tagline"):
+        lines.append("tagline = " + clean(data["tagline"]))
     lines += ["engine = " + engine, "bank = " + bank, "title = " + clean(data["title"]),
               "about = " + clean(data["about"])]
     for layer in ("main", "alt"):
@@ -495,6 +497,31 @@ def help_text(key, src, text):
     return body + "\n"
 
 
+INDEX = M + "00_stick.md"     # the manual's index: "| **name** | bank | What it is |"
+
+
+def taglines():
+    """{key: one short line} from the manual index's "What it is" column (the selector shows it under a button):
+    notes in brackets dropped ("(after the Benjolin)", "(needs ...)"), a long line cut at its colon."""
+    out = {}
+    try:
+        text = load(INDEX)
+    except OSError:
+        return out
+    for line in text.split(chr(10)):
+        if not line.startswith("|"):
+            continue
+        c = cells(line)
+        if len(c) < 3 or not c[0].startswith("**"):
+            continue
+        name = re.sub(r"\(.*?\)", "", plain(c[0])).strip()
+        what = re.sub(r"\s*\([^)]*\)", "", plain(c[2])).strip()
+        if len(what) > 48 and ":" in what:
+            what = what.split(":")[0].strip()
+        out[re.sub(r"[^a-z0-9]", "", name.lower())] = what
+    return out
+
+
 def nicknames():
     """display/nicknames.txt (the owner's): {name: NICKNAME}."""
     out = {}
@@ -514,10 +541,12 @@ def nicknames():
 def build():
     files = {}
     nicks = nicknames()
+    tags = taglines()
     for key, engine, bank, src, aliases in INSTRUMENTS:
         text = load(src)
         data = parse(text)
         data["nickname"] = nicks.get(key, key.upper().replace("_", " "))
+        data["tagline"] = tags.get(re.sub(r"[^a-z0-9]", "", key.lower()), "")
         files[key + ".map.txt"] = map_text(key, engine, bank, aliases, src, data)
         files[key + ".help.txt"] = help_text(key, src, text)
     return files

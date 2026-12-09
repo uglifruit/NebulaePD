@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = bowed_drone
 nickname = BOWED DRONE
+tagline = Collin Russell's bowed-string drone
 engine = Csound
 bank = user
 title = Bowed Drone: an evolving bowed string

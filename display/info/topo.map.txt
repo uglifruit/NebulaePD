@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = topo
 nickname = GRIDS
+tagline = A drum-pattern map and drum synth
 engine = Pd
 bank = puredata
 title = 06_topo — Topo drums for the Nebulae (user guide)

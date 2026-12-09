@@ -244,7 +244,16 @@ corrects one point it missed (§2.2).
   status sender (§5.2).
 - **Bottom:** the five buttons in panel order with their current meaning, and the panel map's small print under
   it (`.note`: "hold", "on/off", "empty"). A lit button is filled (its LED state).
-- **Help page:** the instrument's combos and resets first, then the guide.
+- **Quick reference (owner's choice, 2026-12-09): hold Source still for 2 s.** Holding Source shows the ALT view as
+  usual; with nothing turned for 2 s the screen shows one card: a line about the instrument, the five buttons and
+  what each does (two lines at most), then "holds, combos and resets": the instrument's own holds (from its button
+  descriptions, e.g. tangle's File held 1 s = back to Classic), its alt-layer buttons as "Source + Record" etc., and
+  the module's (Source + Pitch click, Source + Speed click, hold Speed). It always fits one screen; let go of Source to
+  return; turning a knob during the hold keeps the ALT view. Source + Speed click was considered and not used: it
+  resets the input gain. The automatic help pages (45 s idle) are gone; the full guides stay in the manual and in
+  `display/info/<name>.help.txt`. `firmware/dist/display_sim/15_quickref_tangle.png`.
+- **Selector one-liners:** each of the five cards has a short description above it, from the manual index's "What it
+  is" column (`tagline` in the map files, made by `tools/nebinfo.py` from `docs/manual/00_stick.md`).
 - **Mock-ups:** `python tools/display_mock.py <name> --pos CS-5-4 [--alt]` draws one from the real map file with
   made-up values (the module will draw the same layout in its own renderer). `docs/img/display_gloop.png` is a
   long-label test; `display_lattice.png` shows button notes and an unused knob.

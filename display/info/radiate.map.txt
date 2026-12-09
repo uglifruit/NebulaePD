@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = radiate
 nickname = QPAS
+tagline = A stereo filter of four resonant peaks
 engine = Csound
 bank = user
 title = radiate: a stereo filter of four resonant peaks

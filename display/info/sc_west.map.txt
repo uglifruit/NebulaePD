@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = sc_west
 nickname = WEST COAST
+tagline = A west-coast voice
 engine = SuperCollider
 bank = supercollider
 title = sc_west: a west-coast voice

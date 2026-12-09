@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = vocoder
 nickname = VOCODER
+tagline = A 20-band vocoder
 engine = Pd
 bank = puredata
 title = vocoder — 20-band channel vocoder

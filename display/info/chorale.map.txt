@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = chorale
 nickname = CHOIR
+tagline = A choir drone
 engine = Csound
 bank = user
 title = chorale: a choir drone that sings vowels

@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = plasma_membrane
 nickname = PLASMA MEMBRANE
+tagline = Eli Pechman's phase-modulation voice
 engine = Pd
 bank = puredata
 title = Plasma Membrane: a phase-modulation voice

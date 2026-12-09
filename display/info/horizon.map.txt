@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = horizon
 nickname = DARK MATTER
+tagline = A feedback loop you play into
 engine = Csound
 bank = user
 title = horizon: a feedback loop you play into

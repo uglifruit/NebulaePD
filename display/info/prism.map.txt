@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = prism
 nickname = SMR
+tagline = Six resonant filters on a scale, rotating
 engine = Csound
 bank = user
 title = prism: six resonant filters on a scale, rotating

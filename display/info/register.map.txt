@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = register
 nickname = MONOS
+tagline = Shift-register noise
 engine = Csound
 bank = user
 title = register: shift-register noise, from hiss to locked patterns

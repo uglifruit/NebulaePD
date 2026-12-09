@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = stretch
 nickname = TIME STRETCH
+tagline = Extreme time-stretch and freeze
 engine = Csound
 bank = user
 title = stretch — extreme time-stretch and freeze

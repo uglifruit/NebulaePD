@@ -3,6 +3,7 @@
 name = bt_storyteller
 nickname = STORYTELLER
 aliases = storyteller
+tagline = The granular looper, narrating to your PC over Bluetooth
 engine = Csound
 bank = user
 title = bt_storyteller: the Nebulae tells your PC what is happening to it

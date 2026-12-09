@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = b_oneshot
 nickname = SAMPLE PLAYER
+tagline = Qu-Bit's four-voice sample player
 engine = Csound
 bank = factory
 title = b_oneshot: Qu-Bit's four-voice sample player

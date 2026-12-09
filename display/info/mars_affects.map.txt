@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = mars_affects
 nickname = MARS AFFECTS
+tagline = Ian Hoogeboom's filter, VCA, delay and shimmer reverb
 engine = Csound
 bank = user
 title = Mars Affects: filter, VCA, delay and shimmer reverb

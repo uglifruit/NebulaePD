@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = sc_swarm
 nickname = OSC SWARM
+tagline = A drone of drifting oscillators
 engine = SuperCollider
 bank = supercollider
 title = sc_swarm: a drone of drifting oscillators

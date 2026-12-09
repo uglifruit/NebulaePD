@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = plates
 nickname = LYRA-8
+tagline = An eight-voice drone you touch into life
 engine = Csound
 bank = user
 title = plates: an eight-voice drone you touch into life

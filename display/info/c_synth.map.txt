@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = c_synth
 nickname = SYNTH VOICE
+tagline = Qu-Bit's simple synth voice
 engine = Csound
 bank = factory
 title = c_synth: Qu-Bit's synth voice

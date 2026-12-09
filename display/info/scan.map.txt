@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = scan
 nickname = SCANNED SYNTH
+tagline = Scanned synthesis
 engine = Csound
 bank = user
 title = scan — scanned synthesis

@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = realms
 nickname = REALMS
+tagline = Robert Pabst and Ian Hoogeboom's ambient rooms
 engine = Csound
 bank = user
 title = Realms: travel through rooms of sound

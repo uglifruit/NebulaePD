@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = lattice
 nickname = PLEXIPHON
+tagline = A network of delays, from reverb to multi-tap echo
 engine = Csound
 bank = user
 title = lattice: a network of delays from reverb to multi-tap echo

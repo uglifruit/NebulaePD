@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = pulsar
 nickname = PULSAR SYNTH
+tagline = Pulsar synthesis
 engine = Csound
 bank = user
 title = pulsar: a granular oscillator

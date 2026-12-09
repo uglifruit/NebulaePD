@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = shimmer
 nickname = SHIMMER REVERB
+tagline = A shimmer reverb
 engine = Pd
 bank = puredata
 title = 07_shimmer — shimmer reverb

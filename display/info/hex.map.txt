@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = hex
 nickname = STREGA
+tagline = A tonic spilled into a time/filter experiment
 engine = Csound
 bank = user
 title = hex: a tonic spilled into a time/filter experiment

@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = sc_mosaic
 nickname = MOSAIC
+tagline = Rebuilds the input from pieces of a stick file
 engine = SuperCollider
 bank = supercollider
 title = sc_mosaic — concatenative resynthesis

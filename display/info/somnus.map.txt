@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = somnus
 nickname = ONEIROI
+tagline = Oscillators and a looper through filter, resonator, echo, ambience
 engine = Csound
 bank = user
 title = somnus: oscillators and a looper, dreaming through filter, resonator, echo and ambience

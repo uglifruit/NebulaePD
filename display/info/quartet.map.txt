@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = quartet
 nickname = ELMYRA 2
+tagline = Four wavetable voices, eleven programs, a runaway delay
 engine = Csound
 bank = user
 title = quartet: four wavetable voices, eleven programs, a delay that runs away

@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = gurdy
 nickname = HURDY-GURDY
+tagline = A hurdy-gurdy
 engine = Csound
 bank = user
 title = gurdy: a hurdy-gurdy drone

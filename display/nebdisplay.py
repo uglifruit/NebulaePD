@@ -4,8 +4,8 @@
 # A separate, lowest-priority process: started with systemd-run (Nice=19, CPUSchedulingPolicy=idle, one core) by
 # sc/14_display.scd today, by the firmware later. It never touches the audio or the controls:
 #   - it follows the running instrument through bootinstr.txt, and the firmware's status packets when they exist;
-#   - it shows the knob page (labels from display/info/<name>.map.txt; live values once the firmware sends them)
-#     and, while there are no live values, cycles through the instrument's help pages;
+#   - it shows the knob page (labels from display/info/<name>.map.txt; live values once the firmware sends them),
+#     the selector page while Speed is held, and the quick-reference card when Source is held still for 2 s;
 #   - it draws only what changed, from pre-rendered tiles;
 #   - it logs to log.txt next to itself (in RAM, /dev/shm/nebdisplay on the module), with its own CPU use every
 #     minute.
@@ -29,10 +29,7 @@ import nd_pages      # noqa: E402
 import nd_status     # noqa: E402
 
 LOG = os.path.join(HERE, "log.txt")
-KNOB_SECONDS = 20.0          # without live values: the knob page this long, then help pages
-HELP_SECONDS = 10.0
-HELP_PAGES = 3
-IDLE_HELP = 45.0             # with live values: the help pages after this long without a change on the panel
+QUICKREF_HOLD = 2.0          # Source held this long with nothing turned: the quick-reference card
 
 
 def log(msg):
@@ -54,8 +51,13 @@ class App(object):
         self.knobs = nd_pages.KnobPage(self.canvas)
         self.help = nd_pages.HelpPage(self.canvas)
         self.index = infofiles.Index(os.path.join(folder, "info"))
-        self.selector = nd_pages.SelectorPage(self.canvas, self.nickname)
+        self.selector = nd_pages.SelectorPage(self.canvas, self.nickname, self.tagline)
+        self.quickref = nd_pages.QuickRefPage(self.canvas)
         self.nicks = {}
+        self.tags = {}
+        self.hold_at = None            # when Source was pressed (the alt layer shown), for the quick reference
+        self.hold_ref = {}
+        self.hold_touched = False
         self.state = nd_status.State()
         self.running = running if running is not None else nd_status.Running()
         self.listener = listener
@@ -102,6 +104,33 @@ class App(object):
             self.nicks[name] = n
         return n
 
+    def tagline(self, name):
+        """One short line about an instrument (its map file's tagline), or ""."""
+        t = self.tags.get(name)
+        if t is None:
+            key = self.index.find(name)
+            t = u""
+            if key:
+                try:
+                    t = infofiles.read_map(self.index.map_path(key)).get("tagline", u"")
+                except Exception:
+                    t = u""
+            self.tags[name] = t
+        return t
+
+    def alt_moved(self):
+        """A knob turned since Source was pressed: an alt pot moved, or an alt encoder (no CV on the alt layer)."""
+        for k, now_v in self.state.alt.items():
+            ref = self.hold_ref.get(k)
+            if ref is None:
+                continue
+            if k in ("pitch", "speed"):
+                if abs(now_v[0] - ref[0]) > 0.004:
+                    return True
+            elif abs(now_v[1] - ref[1]) > 0.03:
+                return True
+        return False
+
     def show(self, page, now):
         self.knobs.live = self.help.live = self.state.live(now)
         self.page = page
@@ -113,6 +142,8 @@ class App(object):
             c.text("reg17", u"Waiting for an instrument to load\u2026", 40, 90, nd_pages.DIM, nd_pages.BG)
         elif page[0] == "select":
             self.selector.draw(self.state.select, None)
+        elif page[0] == "quickref":
+            self.quickref.draw(self.info, self.state)
         elif page[0] == "knob":
             self.knobs.draw(self.info, self.state)
         else:
@@ -148,22 +179,22 @@ class App(object):
                 self.knobs.header(self.info, "alt" if self.state.layer == "alt" else "main", live,
                                   self.state.engine_state)
             self.knobs.update(self.info, self.state, changes)
-        elif self.page[0] == "help" and live and changes & set(("values", "leds", "layer", "inst")):
-            self.show(("knob", 0), now)                       # a hand on the panel: back to the knobs
         self.was_live = live
-        # the help pages: without live values in between the knob page; with them after a pause on the panel
-        if self.info is not None and self.info.help and self.page[0] in ("knob", "help"):
-            held = now - self.page_since
-            if self.page[0] == "knob":
-                quiet = now - max(self.page_since, self.state.last_activity)
-                if (not live and held >= KNOB_SECONDS) or (live and quiet >= IDLE_HELP):
-                    self.show(("help", 0), now)
-            elif held >= HELP_SECONDS:
-                nxt = self.page[1] + 1
-                if nxt < min(HELP_PAGES, self.help.pages(self.info)):
-                    self.show(("help", nxt), now)
-                else:
+        # the quick reference: Source held still (nothing turned) for QUICKREF_HOLD seconds; let go = back
+        if live and self.state.layer == "alt" and self.info is not None:
+            if self.hold_at is None:
+                self.hold_at, self.hold_touched = now, False
+                self.hold_ref = dict(self.state.alt)
+            elif not self.hold_touched and self.alt_moved():
+                self.hold_touched = True
+                if self.page[0] == "quickref":
                     self.show(("knob", 0), now)
+            if not self.hold_touched and self.page[0] == "knob" and now - self.hold_at >= QUICKREF_HOLD:
+                self.show(("quickref", 0), now)
+        else:
+            self.hold_at = None
+            if self.page[0] == "quickref":
+                self.show(("knob", 0), now)
         n = self.canvas.present(self.fb)
         if not n and not changes and self.warm:
             for v, colour, bipolar in self.warm[:6]:

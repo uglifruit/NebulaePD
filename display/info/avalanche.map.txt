@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = avalanche
 nickname = TABOR
+tagline = Four oscillators that charge, fire and kick each other into rhythms
 engine = Csound
 bank = user
 title = avalanche: four oscillators that charge, fire and kick each other

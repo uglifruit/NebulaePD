@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = tanpura
 nickname = TANPURA
+tagline = A self-playing tanpura drone
 engine = Csound
 bank = user
 title = tanpura: a self-playing drone of plucked strings

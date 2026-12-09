@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = sc_pattern
 nickname = GENERATIVE SEQ
+tagline = A generative sequencer
 engine = SuperCollider
 bank = supercollider
 title = sc_pattern — generative sequencer

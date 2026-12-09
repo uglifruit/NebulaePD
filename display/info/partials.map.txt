@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = partials
 nickname = ADDITIVE ORGAN
+tagline = An additive drone organ
 engine = Pd
 bank = puredata
 title = partials: an additive drone organ

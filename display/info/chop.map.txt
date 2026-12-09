@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = chop
 nickname = SLICER
+tagline = A slice sequencer
 engine = Pd
 bank = puredata
 title = chop — slice sequencer

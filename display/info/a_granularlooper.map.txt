@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = a_granularlooper
 nickname = GRANULAR LOOPER
+tagline = Qu-Bit's granular looper
 engine = Csound
 bank = factory
 title = a_granularlooper: Qu-Bit's granular looper

@@ -3,6 +3,7 @@
 name = gloop
 nickname = GLOOP
 aliases = echo
+tagline = A 4-head looper
 engine = Pd
 bank = puredata
 title = 03_gloop — 4-head looper for the Nebulae (user guide)

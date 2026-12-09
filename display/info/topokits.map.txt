@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = topokits
 nickname = GRIDS KITS
+tagline = Topo playing your sample kits
 engine = Pd
 bank = puredata
 title = topo kits — topo with sample kits

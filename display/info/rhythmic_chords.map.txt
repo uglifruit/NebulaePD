@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = rhythmic_chords
 nickname = RHYTHMIC CHORDS
+tagline = Qu-Bit's example: chords with a rhythm
 engine = Pd
 bank = puredata
 title = Rhythmic Chords: Qu-Bit's chord example

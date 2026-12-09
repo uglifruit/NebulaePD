@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = resonator
 nickname = ECHON
+tagline = Exciter → resonator → delay
 engine = Pd
 bank = puredata
 title = 08_resonator — exciter → resonator → delay

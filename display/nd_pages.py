@@ -7,6 +7,8 @@
 # draw() paints everything; update() repaints only what changed (values, LEDs) and returns quickly otherwise.
 from __future__ import division
 
+import re
+
 import infofiles
 
 BG = (14, 17, 21)
@@ -353,9 +355,10 @@ class SelectorPage(object):
     """While the selector is open (Speed held): the bank's instruments by page, in the Pitch lights' colours, the
     current page's five across the bottom where the five buttons are that load them. Running = filled."""
 
-    def __init__(self, canvas, nickname):
+    def __init__(self, canvas, nickname, tagline=None):
         self.c = canvas
         self.nickname = nickname          # name -> NICKNAME (from the map files)
+        self.tagline = tagline or (lambda name: u"")     # name -> one short line (the manual index)
 
     def draw(self, select, code):
         c = self.c
@@ -375,11 +378,11 @@ class SelectorPage(object):
         if not names:
             c.text("bold22", u"No instruments in this bank.", 40, 120, DIM, BG)
             return
-        # the page rows: a window of up to 9 rows around the current page
-        first = max(0, min(page - 4, pages - 9))
+        # the page rows: a window of up to 8 rows around the current page
+        first = max(0, min(page - 3, pages - 8))
         y = HEADER + 10
         colw = (W - 70) // 5
-        for p in range(first, min(pages, first + 9)):
+        for p in range(first, min(pages, first + 8)):
             col, bl = page_light(p)
             cur = p == page
             if cur:
@@ -400,20 +403,111 @@ class SelectorPage(object):
                     nick = u"\u25b8 " + nick
                 c.text(font, c.fonts[font].fit(nick, colw - 10, 1)[0], x, y + 4, fg, BAR if cur else BG)
             y += ROW_H
-        # the five buttons: the current page
+        # the five buttons: the current page, each with its one-line description above it
         bwid = (W - 18 * 2 - 12 * 4) // 5
         for i, b in enumerate(BUTTONS):
             n = page * 5 + i
             x0 = 18 + i * (bwid + 12)
+            if n < len(names):
+                tag = self.tagline(names[n])
+                if tag:
+                    for j, ln in enumerate(c.fonts["reg14"].fit(tag, bwid - 6, 3)):
+                        c.text("reg14", ln, x0 + 3, BTN_TOP - 50 + j * 15, MAIN if n == running else DIM, BG)
             on = n == running
-            face = TEXT if on else BAR
-            c.fill(x0, BTN_TOP, bwid, H - 14 - BTN_TOP, EDGE)
+            face = LIT if on else BAR
+            c.fill(x0, BTN_TOP, bwid, H - 14 - BTN_TOP, LIT_EDGE if on else EDGE)
             c.fill(x0 + 2, BTN_TOP + 2, bwid - 4, H - 18 - BTN_TOP, face)
-            c.text("reg14", b.upper(), x0 + 12, BTN_TOP + 7, BG if on else DIM, face)
+            c.text("reg14", b.upper(), x0 + 12, BTN_TOP + 7, LIT_EDGE if on else DIM, face)
             if n < len(names):
                 c.text("bold21", c.fonts["bold21"].fit(self.nickname(names[n]), bwid - 24, 1)[0], x0 + 12,
-                       BTN_TOP + 28, BG if on else TEXT, face)
+                       BTN_TOP + 28, TEXT, face)
                 c.text("reg15", c.fonts["reg15"].fit(names[n], bwid - 24, 1)[0], x0 + 12, BTN_TOP + 56,
-                       BG if on else DIM, face)
+                       DIM, face)
             else:
                 c.text("bold21", u"\u2014", x0 + 12, BTN_TOP + 38, FAINT, face)
+
+
+# ------------------------------------------------------------------------------------------------ the quick reference
+# Hold Source still for 2 s (turn nothing): one card, never more than one screen. The full guide stays in the manual.
+MODULE_COMBOS = [(u"Hold Source 2 s", u"this card (let go of Source to return)"),
+                 (u"Source + Pitch click", u"every alt setting back to its default"),
+                 (u"Source + Speed click", u"input gain back to 0 dB"),
+                 (u"Hold Speed 1.5 s", u"choose an instrument")]
+
+
+def holds(info):
+    """The instrument's own holds and Source combos, from its map file: [(key, text)].
+    Holds: the parts of a button's description that mention holding it ("held 1 s = back to Classic").
+    Combos: every alt-layer button meaning ("Source + Record": CLEAR ...)."""
+    out = []
+    for b in BUTTONS:
+        lab, desc = info.map["main"].get(b, (u"", u""))
+        for seg in re.split(u" / |; |[.] ", desc):
+            low = seg.lower().strip()
+            if "held" in low or low.startswith("hold "):
+                out.append((b.capitalize(), seg.strip().rstrip(".")))
+    for b in BUTTONS:
+        lab, desc = info.map["alt"].get(b, (u"", u""))
+        if lab:
+            text = lab
+            if desc and desc.lower() != lab.lower():
+                text = desc if desc.lower().startswith(lab.lower()) else lab + u": " + desc
+            out.append((u"Source + " + b.capitalize(), text))
+    return out
+
+
+class QuickRefPage(object):
+    def __init__(self, canvas):
+        self.c = canvas
+        self.live = False
+
+    def draw(self, info, state):
+        c = self.c
+        c.fill(0, 0, W, H, BG)
+        c.fill(0, 0, W, HEADER, BAR)
+        title = u"[%s]" % info.nick
+        font = "bold36"
+        for f in ("bold36", "bold32", "bold28", "bold24"):
+            font = f
+            if c.width(f, title) <= 380:
+                break
+        x = 18 + c.text(font, title, 18, (HEADER - c.fonts[font].h) // 2, TEXT, BAR) + 16
+        badge = u"QUICK REFERENCE"
+        bw = c.width("bold17", badge) + 20
+        c.fill(x, 17, bw, 26, TEXT)
+        c.text("bold17", badge, x + 10, 19, BG, TEXT)
+        sub = info.name + (u"  \u00b7  " + info.engine if info.engine else u"")
+        c.text("reg17", c.fonts["reg17"].fit(sub, 330, 1)[0], x + bw + 18, 20, DIM, BAR)
+        if info.pos:
+            pw = c.width("bold32", info.pos)
+            c.text("bold32", info.pos, W - 18 - pw, (HEADER - c.fonts["bold32"].h) // 2, TEXT, BAR)
+        y = HEADER + 12
+        about = info.map.get("about", u"")
+        if about:
+            for ln in c.fonts["reg17"].fit(about, W - 36, 2):
+                c.text("reg17", ln, 18, y, DIM, BG)
+                y += 22
+            y += 6
+        c.text("bold17", u"BUTTONS", 18, y, MAIN, BG)
+        y += 24
+        for b in BUTTONS:
+            lab, desc = info.map["main"].get(b, (u"", u""))
+            c.text("reg14", b.upper(), 18, y + 2, DIM, BG)
+            c.text("bold19", c.fonts["bold19"].fit(lab or u"\u2014", 150, 1)[0], 96, y - 2, TEXT if lab else FAINT, BG)
+            lines = c.fonts["reg15"].fit(desc, W - 260 - 18, 2) if desc else [u""]
+            for i, ln in enumerate(lines):
+                c.text("reg15", ln, 260, y + i * 19, TEXT, BG)
+            y += max(40, 19 * len(lines) + 6)
+        y += 4
+        c.text("bold17", u"HOLDS, COMBOS AND RESETS", 18, y, ALT, BG)
+        y += 24
+        items = holds(info) + MODULE_COMBOS
+        bottom = H - 30
+        for n, (key, text) in enumerate(items):
+            if y + 24 > bottom:
+                c.text("reg15", u"\u2026 %d more in the guide" % (len(items) - n), 18, y, FAINT, BG)
+                break
+            c.text("bold17", c.fonts["bold17"].fit(key, 232, 1)[0], 18, y, TEXT, BG)
+            c.text("reg15", c.fonts["reg15"].fit(text, W - 260 - 18, 1)[0], 260, y + 1, TEXT, BG)
+            y += 25
+        c.text("reg14", u"Let go of Source to return  \u00b7  the full guide is in the manual", 18, H - 24, FAINT, BG)

@@ -2,6 +2,7 @@
 # edit the guide and run it again, not this file. Format: display/infofiles.py.
 name = sc_strike
 nickname = PLUCKED STRING
+tagline = A plucked string
 engine = SuperCollider
 bank = supercollider
 title = sc_strike: a plucked string
