@@ -19,6 +19,22 @@ corrects one point it missed (§2.2).
 - *(to test)*: needs the module.
 - Everything else is design.
 
+## 0. Status (2026-12-09): built and working on the owner's module
+- **Hardware:** the owner's portable TV over micro-HDMI; firmware **uf2_8** installed (uf2_6 and uf2_7 before it).
+  Owner: "Looks great", "navigation of menu is excellent", "it's good".
+- **What it shows:** the knob page (nickname, CS-5-4, live rings, CV arcs, pickup ball, alt values or "alt not
+  used", lit buttons), the alt view on Source, the quick-reference card on a still 2 s Source hold, the selector page
+  on Speed with one-liners. The owner's guide is `docs/manual/00_u_display.md` (in the manual).
+- **Parts:** `display/` on the stick (program, fonts, help/map files from `tools/nebinfo.py`, `nicknames.txt`,
+  `start.sh`); firmware `displaysender.py` (status OSC to 127.0.0.1:3100, starts the display at boot);
+  `sc/14_display.scd` restarts it.
+- **Rules kept:** patch-agnostic (no instrument changed, §5.5); lowest priority on its own core (measured 0.3–1.1 %
+  of one core); nothing written to the SD card; the firmware imports the sender guarded, so it can't stop the module;
+  `display = 0` turns it off.
+- **Not done:** a touchscreen (pages could switch by touch), a control-history visualiser, the factory instruments'
+  file names on File, the CV-output bridge (§9).
+- The sections below are the feasibility study (2026-12-08) and the build log, kept as written.
+
 ## 1. Verdict
 **Feasible, and most of it needs no change to any instrument.**
 - **What the firmware already knows**, for all three engines:

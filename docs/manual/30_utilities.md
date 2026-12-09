@@ -4,6 +4,7 @@ These aren't instruments. Each does one job, then lets audio pass (or plays a te
 
 | File | Bank | What it does | What you hear / get |
 |---|---|---|---|
+| **14_display** | SuperCollider | Starts (or restarts) the companion display: copies the stick's `display/` folder to the module's memory, writes `display_report.txt` to the stick, and starts the screen program. With firmware uf2_8 the display starts by itself at power-on, so this is only needed to restart it | Audio passes through. **Three high blips** = the display is running; **one low tone** = it failed (see `display_report.txt`) |
 | **999_fw_backup** | Csound user | Backs up the module's own firmware to `neb_fwbackup/` on the stick (the revert package, first run only, never overwritten), and writes an inventory: OS, versions, packages, boot files, the hash of every firmware file. Changes nothing on the module | Audio passes through. Then every 4 s: **three high beeps** = done and verified; **one long low tone** = something failed (see `inventory_*.txt`) |
 
 Safe to keep on the stick. It only runs when you load it.

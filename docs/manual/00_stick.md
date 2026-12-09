@@ -18,6 +18,8 @@ start.
 4. **Lit buttons** have an instrument; the bright one is running. **Press one** and it loads straight away.
 5. Pitch or Speed **click** leaves without loading.
 
+With the **companion display** (its own section below), a screen shows the whole bank while you choose.
+
 The five buttons, left to right, are **Record, File, Source, Reset, Freeze**: positions 1–5 of each page.
 
 **Which button is which instrument:** the instruments sit in name order (digits before letters), so adding one
