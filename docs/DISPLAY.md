@@ -329,7 +329,14 @@ keeps understanding them (inert unless something sends one), for an instrument t
   - Can a micro-HDMI cable reach the Pi in the case (the port nearest USB-C is HDMI 0)?
   - Is a Pi USB port free besides the stick's (only matters for touch)?
   - Any hum with the TV connected?
-- **D1 + D2: built 2026-12-08, no firmware change; on the stick, waiting for the screen.** `sc/14_display.scd`
+- **D1 + D2: confirmed on hardware 2026-12-09** (the owner's portable TV; report in
+  `firmware/device/display1/display_report.txt`). PY2_OK (all display code compiles in the module's Python 2.7);
+  HDMI was off at launch (`state 0x2 [TV is off]`: sys_opt.sh's `tvservice -o` confirmed) and `tvservice -p` plus the
+  mode request gave a 1024x600 16-bit framebuffer (was 1824x984: the firmware's default overscan border), scaled by the
+  GPU to the TV's preferred 1920x1080i; it followed tangle (CS-5-4) and back; **CPU 1.1 % of one core in the minute
+  with an instrument change (tile warm-up), 0.3 % in a quiet minute**; 120 MB in use. No touchscreen, `libosc.so`
+  present. To check by eye: 1080i shimmer on thin text (720p, CEA 4, is available), and the overscan border.
+- **D1 + D2: built 2026-12-08, no firmware change.** `sc/14_display.scd`
   (SC bank, yellow page, Source button) runs `display/start.sh`, which:
   - copies the stick's `display/` folder to RAM (`/dev/shm/nebdisplay`; nothing is written to the SD card);
   - compiles every file with the module's python2 (the PC has no Python 2.7);

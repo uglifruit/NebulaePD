@@ -1,0 +1,160 @@
+=== display launcher 2022-06-12 10:35:52, uptime 49.51 s
+COPY_OK 1.3M
+--- python2 compile
+PY2_OK
+--- tvservice
+state 0x2 [TV is off]
+device_name=OEM-16W_LCD_TV
+Group CEA has 16 modes:
+           mode 1: 640x480 @ 60Hz 4:3, clock:25MHz progressive 
+           mode 2: 720x480 @ 60Hz 4:3, clock:27MHz progressive 
+           mode 3: 720x480 @ 60Hz 16:9, clock:27MHz progressive 
+           mode 4: 1280x720 @ 60Hz 16:9, clock:74MHz progressive 
+  (prefer) mode 5: 1920x1080 @ 60Hz 16:9, clock:74MHz interlaced 
+           mode 6: 720x480 @ 60Hz 4:3, clock:27MHz x2 interlaced 
+           mode 7: 720x480 @ 60Hz 16:9, clock:27MHz x2 interlaced 
+           mode 16: 1920x1080 @ 60Hz 16:9, clock:148MHz progressive 
+           mode 17: 720x576 @ 50Hz 4:3, clock:27MHz progressive 
+           mode 18: 720x576 @ 50Hz 16:9, clock:27MHz progressive 
+           mode 19: 1280x720 @ 50Hz 16:9, clock:74MHz progressive 
+           mode 20: 1920x1080 @ 50Hz 16:9, clock:74MHz interlaced 
+           mode 21: 720x576 @ 50Hz 4:3, clock:27MHz x2 interlaced 
+           mode 22: 720x576 @ 50Hz 16:9, clock:27MHz x2 interlaced 
+           mode 31: 1920x1080 @ 50Hz 16:9, clock:148MHz progressive 
+           mode 32: 1920x1080 @ 24Hz 16:9, clock:74MHz progressive 
+Group DMT has 11 modes:
+           mode 4: 640x480 @ 60Hz 4:3, clock:25MHz progressive 
+           mode 5: 640x480 @ 72Hz 4:3, clock:31MHz progressive 
+           mode 6: 640x480 @ 75Hz 4:3, clock:31MHz progressive 
+           mode 8: 800x600 @ 56Hz 4:3, clock:36MHz progressive 
+           mode 9: 800x600 @ 60Hz 4:3, clock:40MHz progressive 
+           mode 10: 800x600 @ 72Hz 4:3, clock:50MHz progressive 
+           mode 11: 800x600 @ 75Hz 4:3, clock:49MHz progressive 
+           mode 16: 1024x768 @ 60Hz 4:3, clock:65MHz progressive 
+           mode 17: 1024x768 @ 70Hz 4:3, clock:75MHz progressive 
+           mode 18: 1024x768 @ 75Hz 4:3, clock:78MHz progressive 
+           mode 36: 1280x1024 @ 75Hz 5:4, clock:135MHz progressive 
+--- fb0
+virtual_size 1824,984
+bits_per_pixel 16
+stride 3648
+--- kernel command line
+coherent_pool=1M 8250.nr_uarts=0 snd_bcm2835.enable_compat_alsa=0 snd_bcm2835.enable_hdmi=1 bcm2708_fb.fbwidth=1824 bcm2708_fb.fbheight=984 bcm2708_fb.fbdepth=16 bcm2708_fb.fbswap=1 smsc95xx.macaddr=E4:5F:01:FB:EA:4D vc_mem.mem_base=0x3f000000 vc_mem.mem_size=0x3f600000  root=/dev/mmcblk0p2 rw rootwait console=ttyS0,115200 console=tty1 selinux=0 plymouth.enable=0 smsc95xx.turbo_mode=N dwc_otg.lpm_enable=0 kgdboc=ttyS0,115200
+--- input devices (a USB touchscreen shows up here)
+--- modules
+snd_soc_wm8731         20480  1
+regmap_spi             16384  1 snd_soc_wm8731
+snd_soc_rpi_proto      16384  3
+snd_soc_bcm2835_i2s    16384  2
+snd_soc_core          225280  3 snd_soc_wm8731,snd_soc_bcm2835_i2s,snd_soc_rpi_proto
+snd_compress           20480  1 snd_soc_core
+snd_pcm_dmaengine      16384  1 snd_soc_core
+snd_bcm2835            24576  0
+snd_pcm               114688  9 snd_soc_wm8731,snd_compress,snd_pcm_dmaengine,snd_soc_bcm2835_i2s,snd_bcm2835,snd_soc_core,snd_soc_rpi_proto
+snd_timer              32768  1 snd_pcm
+snd                    77824  10 snd_soc_wm8731,snd_compress,snd_timer,snd_bcm2835,snd_soc_core,snd_pcm
+--- sound cards
+ 0 [sndrpiproto    ]: snd_rpi_proto - snd_rpi_proto
+                      snd_rpi_proto
+--- Csound OSC plugin (for instrument state messages)
+libosc.so
+--- load
+ 10:35:53 up 0 min,  0 users,  load average: 1.07, 0.28, 0.10
+               total        used        free      shared  buff/cache   available
+Mem:            3882         116        3457         108         308        3615
+Running as unit: nebdisplay.service
+--- after 5 s the display is: active
+10:35:53 start, pid 719
+10:35:53 tvservice -s: state 0x2 [TV is off]
+10:35:53 tvservice -p: Powering on HDMI with preferred settings
+10:35:53 fb: was 1824x984 16 bpp
+10:35:53 fb: now 1024x600 16 bpp, stride 2048
+10:35:53 ready in 0.08 s
+10:35:53 instrument supercollider/14_display -> no map file (SC-3-3)
+START_OK
+=== display launcher 2022-06-12 10:38:06, uptime 183.15 s
+--- the previous run's display log (last 40 lines)
+10:35:53 start, pid 719
+10:35:53 tvservice -s: state 0x2 [TV is off]
+10:35:53 tvservice -p: Powering on HDMI with preferred settings
+10:35:53 fb: was 1824x984 16 bpp
+10:35:53 fb: now 1024x600 16 bpp, stride 2048
+10:35:53 ready in 0.08 s
+10:35:53 instrument supercollider/14_display -> no map file (SC-3-3)
+10:36:44 instrument user/025_tangle -> tangle (CS-5-4)
+10:36:53 cpu 1.12 % of one core over the last minute
+10:37:53 instrument supercollider/14_display -> no map file (SC-3-3)
+10:37:53 cpu 0.32 % of one core over the last minute
+10:38:06 stop
+COPY_OK 1.3M
+--- python2 compile
+PY2_OK
+--- tvservice
+state 0xa [HDMI CEA (5) RGB lim 16:9], 1920x1080 @ 60.00Hz, interlaced
+device_name=OEM-16W_LCD_TV
+Group CEA has 16 modes:
+           mode 1: 640x480 @ 60Hz 4:3, clock:25MHz progressive 
+           mode 2: 720x480 @ 60Hz 4:3, clock:27MHz progressive 
+           mode 3: 720x480 @ 60Hz 16:9, clock:27MHz progressive 
+           mode 4: 1280x720 @ 60Hz 16:9, clock:74MHz progressive 
+  (prefer) mode 5: 1920x1080 @ 60Hz 16:9, clock:74MHz interlaced 
+           mode 6: 720x480 @ 60Hz 4:3, clock:27MHz x2 interlaced 
+           mode 7: 720x480 @ 60Hz 16:9, clock:27MHz x2 interlaced 
+           mode 16: 1920x1080 @ 60Hz 16:9, clock:148MHz progressive 
+           mode 17: 720x576 @ 50Hz 4:3, clock:27MHz progressive 
+           mode 18: 720x576 @ 50Hz 16:9, clock:27MHz progressive 
+           mode 19: 1280x720 @ 50Hz 16:9, clock:74MHz progressive 
+           mode 20: 1920x1080 @ 50Hz 16:9, clock:74MHz interlaced 
+           mode 21: 720x576 @ 50Hz 4:3, clock:27MHz x2 interlaced 
+           mode 22: 720x576 @ 50Hz 16:9, clock:27MHz x2 interlaced 
+           mode 31: 1920x1080 @ 50Hz 16:9, clock:148MHz progressive 
+           mode 32: 1920x1080 @ 24Hz 16:9, clock:74MHz progressive 
+Group DMT has 11 modes:
+           mode 4: 640x480 @ 60Hz 4:3, clock:25MHz progressive 
+           mode 5: 640x480 @ 72Hz 4:3, clock:31MHz progressive 
+           mode 6: 640x480 @ 75Hz 4:3, clock:31MHz progressive 
+           mode 8: 800x600 @ 56Hz 4:3, clock:36MHz progressive 
+           mode 9: 800x600 @ 60Hz 4:3, clock:40MHz progressive 
+           mode 10: 800x600 @ 72Hz 4:3, clock:50MHz progressive 
+           mode 11: 800x600 @ 75Hz 4:3, clock:49MHz progressive 
+           mode 16: 1024x768 @ 60Hz 4:3, clock:65MHz progressive 
+           mode 17: 1024x768 @ 70Hz 4:3, clock:75MHz progressive 
+           mode 18: 1024x768 @ 75Hz 4:3, clock:78MHz progressive 
+           mode 36: 1280x1024 @ 75Hz 5:4, clock:135MHz progressive 
+--- fb0
+virtual_size 1024,600
+bits_per_pixel 16
+stride 2048
+--- kernel command line
+coherent_pool=1M 8250.nr_uarts=0 snd_bcm2835.enable_compat_alsa=0 snd_bcm2835.enable_hdmi=1 bcm2708_fb.fbwidth=1824 bcm2708_fb.fbheight=984 bcm2708_fb.fbdepth=16 bcm2708_fb.fbswap=1 smsc95xx.macaddr=E4:5F:01:FB:EA:4D vc_mem.mem_base=0x3f000000 vc_mem.mem_size=0x3f600000  root=/dev/mmcblk0p2 rw rootwait console=ttyS0,115200 console=tty1 selinux=0 plymouth.enable=0 smsc95xx.turbo_mode=N dwc_otg.lpm_enable=0 kgdboc=ttyS0,115200
+--- input devices (a USB touchscreen shows up here)
+--- modules
+snd_soc_wm8731         20480  1
+regmap_spi             16384  1 snd_soc_wm8731
+snd_soc_rpi_proto      16384  3
+snd_soc_bcm2835_i2s    16384  2
+snd_soc_core          225280  3 snd_soc_wm8731,snd_soc_bcm2835_i2s,snd_soc_rpi_proto
+snd_compress           20480  1 snd_soc_core
+snd_pcm_dmaengine      16384  1 snd_soc_core
+snd_bcm2835            24576  0
+snd_pcm               114688  9 snd_soc_wm8731,snd_compress,snd_pcm_dmaengine,snd_soc_bcm2835_i2s,snd_bcm2835,snd_soc_core,snd_soc_rpi_proto
+snd_timer              32768  1 snd_pcm
+snd                    77824  10 snd_soc_wm8731,snd_compress,snd_timer,snd_bcm2835,snd_soc_core,snd_pcm
+--- sound cards
+ 0 [sndrpiproto    ]: snd_rpi_proto - snd_rpi_proto
+                      snd_rpi_proto
+--- Csound OSC plugin (for instrument state messages)
+libosc.so
+--- load
+ 10:38:06 up 3 min,  0 users,  load average: 1.89, 0.84, 0.33
+               total        used        free      shared  buff/cache   available
+Mem:            3882         121        3445         108         316        3610
+Running as unit: nebdisplay.service
+--- after 5 s the display is: active
+10:38:07 start, pid 1063
+10:38:07 tvservice -s: state 0xa [HDMI CEA (5) RGB lim 16:9], 1920x1080 @ 60.00Hz, interlaced
+10:38:07 fb: was 1024x600 16 bpp
+10:38:07 fb: now 1024x600 16 bpp, stride 2048
+10:38:07 ready in 0.07 s
+10:38:07 instrument supercollider/14_display -> no map file (SC-3-3)
+START_OK
