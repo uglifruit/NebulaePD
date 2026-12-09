@@ -10,7 +10,7 @@ Goal: a custom Nebulae firmware for the owner's **Pi 4** unit (stock v2.1.2) wit
 Pitch, fixes, Pd externals copied from the stick, `_`-prefixed abstractions hidden from the selector) → `uf1b` (back-channel) → `uf2` (SuperCollider).
 
 ## To do
-**Built 2026-12-09, not installed: uf2_7, the owner's first display fixes.** Only `displaysender.py` and the VERSION
+**On the stick 2026-12-09, waiting for the install boot: uf2_7, the owner's first display fixes.** Only `displaysender.py` and the VERSION
 line differ from uf2_6.
 - `/fw/wait`: which knobs are held waiting for pickup (main and alt). The display then shows the pickup ball, not a
   CV arc, for a knob held after leaving ALT, and "-" for an alt knob not yet picked up after a load (the firmware
