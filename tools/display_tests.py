@@ -277,16 +277,17 @@ class TestPages(unittest.TestCase):
         app.step(1.0)
         save(fb, "12_waiting_main.png")
         page = app.knobs
-        self.assertEqual(page.values("main", "start", app.state)[2], None)        # the alt value isn't shown
-        self.assertEqual(page.shown["start"][2] is not None, True)               # the ball at the knob
-        app.state.apply(nd_status.parse(nd_status.message("/fw/layer", "alt")), now=1.1)
+        self.assertIsNotNone(page.shown["start"][2])                             # the ball at the knob
+        alt = [0.0, 0.0, 0.0, 0.0, 0.0, 0.6, 0.0, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        for m in (nd_status.message("/fw/layer", "alt"), nd_status.message("/fw/alt", *alt)):
+            app.state.apply(nd_status.parse(m), now=1.1)
         app.step(1.1)
         save(fb, "13_waiting_alt.png")
-        self.assertIsNone(page.values("alt", "size", app.state)[0])               # "-": waiting
-        wait[8 + 3] = 0                                                           # alt Size picked up
-        app.state.apply(nd_status.parse(nd_status.message("/fw/wait", *wait)), now=1.2)
-        app.step(1.2)
-        self.assertIsNotNone(page.values("alt", "size", app.state)[0])
+        v, pot, _ = page.values("alt", "size", app.state)
+        self.assertAlmostEqual(v, 0.0, places=4)                                  # held at 0
+        self.assertAlmostEqual(pot, 0.3, places=4)                                # the knob at 0.3
+        self.assertEqual(page.shown["size"][0], 0)                               # the ring at the held value
+        self.assertEqual(page.shown["size"][2], 30)                              # and the ball at the knob
 
     def test_short_press_and_lit_style(self):
         app, fb = app_for()

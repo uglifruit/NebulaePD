@@ -6,7 +6,8 @@
 #   /fw/layer  main|alt|selector
 #   /fw/main   24 floats: pitch speed start size density overlap window blend, each effective, knob, cv
 #              (knob and cv to whole percent; for Pitch and Speed "knob" is the encoder's part, cv = effective - knob)
-#   /fw/alt    16 floats: the same eight alt knobs, each effective, knob (alt Speed, the input gain 0..32, as 0..1)
+#   /fw/alt    16 floats: the same eight alt knobs, each effective, knob (alt Speed, the input gain 0..32, as 0..1);
+#              a knob waiting for pickup sends the value it holds (uf2_8; its own reading is stale until read)
 #   /fw/held   the knob waiting for pickup that was turned last ("" = none; the same rule as the LED guide)
 #   /fw/leds   5 floats: record file source reset freeze, the latch/LED state of the layer shown; a press between
 #              two packets is remembered (a 10 ms Reset trigger still shows)
@@ -151,9 +152,20 @@ class DisplaySend(object):
             c = ch.altchanneldict[k + "_alt"]
             scale = 32.0 if k == "speed" else 1.0             # alt Speed is the input gain, 0..32
             eff = _num(c, "getValue") / scale
-            pot = _num(c, "getPotValue", None)
-            pot = eff if pot is None else pot / scale
-            alt += [round(eff, 3), round(pot, 3)]
+            raw = _num(c, "getPotValue", None, 6)
+            # a knob waiting for pickup: its value is the one it holds, as the LED guide reckons it (knob + gap). The
+            # channel's own value is stale until the alt layer has been read since the load (it showed ~100 %)
+            st = None
+            fn = getattr(c, "pickupState", None)
+            if fn is not None:
+                try:
+                    st = fn()
+                except Exception:
+                    st = None
+            if st and st[1] is not None and raw is not None:
+                eff = (raw + st[1]) / scale
+            pot = eff if raw is None else raw / scale
+            alt += [round(eff, 3), round(pot, 2)]
         out.append(("/fw/alt", alt))
         out.append(("/fw/held", [self.held(ch, layer)]))
         wait = []

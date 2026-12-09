@@ -155,18 +155,11 @@ class KnobPage(object):
 
     # ---- one knob
     def values(self, layer, knob, state):
-        """(value, knob position, the other layer's value). An alt knob waiting for pickup has no value to show:
-        the firmware holds it at its reset default, which isn't the instrument's own setting."""
-        other = "main" if layer == "alt" else "alt"
+        """(value, knob position, the other layer's value). A knob waiting for pickup shows the value it holds
+        (firmware uf2_8 sends that for alt knobs, as the LED guide reckons it) with the ball at the knob."""
         big = state.alt.get(knob) if layer == "alt" else state.main.get(knob)
         small = state.main.get(knob) if layer == "alt" else state.alt.get(knob)
-        v = big[0] if big else None
-        if layer == "alt" and state.wait["alt"].get(knob):
-            v = None
-        sv = small[0] if small else None
-        if other == "alt" and state.wait["alt"].get(knob):
-            sv = None
-        return v, (big[1] if big else None), sv
+        return (big[0] if big else None), (big[1] if big else None), (small[0] if small else None)
 
     def cv_part(self, knob, layer, state):
         """(from, to) of the CV's part of a main knob's value, or None (no CV, or the alt layer: alt knobs take no CV).

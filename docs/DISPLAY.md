@@ -378,9 +378,9 @@ keeps understanding them (inert unless something sends one), for an instrument t
        the display's log and CPU figures).
 - **D3 on hardware 2026-12-09: uf2_6 installed, "looks great"; navigation "excellent".** The owner's notes and the fixes
   (display files on the stick; firmware uf2_7, `docs/FIRMWARE.md`):
-  1. alt knobs showed ~100 % ("5 o'clock") after a load: their value is stale until Source is held, and the firmware
-     holds them at the reset default anyway, so an alt knob waiting for pickup now shows "-" with the ball at the
-     physical knob (`/fw/wait`, uf2_7);
+  1. alt knobs showed ~100 % ("5 o'clock") after a load: their reading is stale until Source is held. uf2_7 showed
+     "-" for a waiting alt knob (`/fw/wait`); the owner wanted the real value, which the firmware knows (the LED
+     guide uses it), so uf2_8 sends the held value and the display shows the ring there with the ball at the knob;
   2. back from ALT a held knob showed a green CV arc, and the arc left marks when it went: the arc now measures from
      the held value when the knob waits (and only appears when the firmware reads CV on that jack), and an empty
      band also clears the knob dot;

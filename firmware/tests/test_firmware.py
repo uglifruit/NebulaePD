@@ -1819,6 +1819,23 @@ class TestDisplaySender(unittest.TestCase):
         self.s.tick(self.ch, self.ui)                                      # and off again in the next
         self.assertEqual(self.s.got()["/fw/leds"][3], 0.0)
 
+    def test_a_waiting_alt_knob_sends_its_held_value(self):
+        # after a load: the alt channel's reading is stale (it showed ~100 %), but it holds its reset default; the
+        # sender reports that (knob + gap, as the LED guide), and the knob position for the ball
+        size = self.ch.altchanneldict["size_alt"]
+        size.setValue(0.97)                                                # the stale reading
+        size.getPotValue = lambda: 0.6                                     # the knob
+        size.pickupState = lambda: (self.s.t - 0.2, -0.6, 0.0)            # held 0.6 below the knob: at 0
+        self.s.tick(self.ch, self.ui)
+        alt = self.s.got()["/fw/alt"]
+        self.assertAlmostEqual(alt[3 * 2], 0.0, places=3)                  # size = 4th knob: its held value
+        self.assertAlmostEqual(alt[3 * 2 + 1], 0.6, places=2)              # and where the knob is
+        size.pickupState = lambda: (self.s.t, None, self.s.t)              # picked up: its own value again
+        size.setValue(0.6)
+        self.s.t += 0.2
+        self.s.tick(self.ch, self.ui)
+        self.assertAlmostEqual(self.s.got()["/fw/alt"][3 * 2], 0.6, places=3)
+
 class TestDisplayLaunch(unittest.TestCase):
     def setUp(self):
         self.usb = tempfile.mkdtemp()
