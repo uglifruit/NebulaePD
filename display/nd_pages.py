@@ -20,6 +20,8 @@ ALT = (255, 167, 51)
 CV = (120, 230, 120)       # the CV's part of a knob's value (the outer arc)
 CV_MIN = 0.015             # a smaller CV part is noise: no arc
 EDGE = (66, 74, 84)
+LIT = (46, 74, 98)         # a lit button: a soft blue-grey, so a clock on Reset doesn't strobe the screen
+LIT_EDGE = (62, 196, 255)
 W, H = 1024, 600
 HEADER = 58
 RING = 36
@@ -151,9 +153,18 @@ class KnobPage(object):
 
     # ---- one knob
     def values(self, layer, knob, state):
+        """(value, knob position, the other layer's value). An alt knob waiting for pickup has no value to show:
+        the firmware holds it at its reset default, which isn't the instrument's own setting."""
+        other = "main" if layer == "alt" else "alt"
         big = state.alt.get(knob) if layer == "alt" else state.main.get(knob)
         small = state.main.get(knob) if layer == "alt" else state.alt.get(knob)
-        return (big[0] if big else None), (big[1] if big else None), (small[0] if small else None)
+        v = big[0] if big else None
+        if layer == "alt" and state.wait["alt"].get(knob):
+            v = None
+        sv = small[0] if small else None
+        if other == "alt" and state.wait["alt"].get(knob):
+            sv = None
+        return v, (big[1] if big else None), sv
 
     def cv_part(self, knob, layer, state):
         """(from, to) of the CV's part of a main knob's value, or None (no CV, or the alt layer: alt knobs take no CV).
@@ -166,11 +177,13 @@ class KnobPage(object):
             return None
         eff, pot, cv = m
         if knob in ("pitch", "speed"):
-            base = pot
-        elif state.held == knob:
-            base = eff - cv
+            base = pot                     # the encoder's own part
+        elif abs(cv) < CV_MIN:
+            return None                    # the firmware reads no CV on this jack: no arc, whatever the knob does
+        elif state.wait["main"].get(knob) or state.held == knob:
+            base = eff - cv                # held: the CV adds to the held value, not to where the knob is
         else:
-            base = pot
+            base = pot                     # the CV adds to the knob (measured from it, right even when clipped)
         base = max(0.0, min(1.0, base))
         top = max(0.0, min(1.0, eff))
         if abs(top - base) < CV_MIN:
@@ -183,7 +196,9 @@ class KnobPage(object):
         v, pot, _ = self.values(layer, knob, state)
         lab = info.label(layer, knob)
         colour = self.colours(layer)[0] if lab != NOT_USED else FAINT
-        held = state.held == knob and pot is not None and v is not None and abs(pot - v) > 0.01
+        # waiting for pickup: the ball at the knob itself (also for an alt knob, whose value isn't shown yet)
+        waiting = state.wait[layer].get(knob) and knob not in ("pitch", "speed")
+        held = bool(waiting or state.held == knob) and pot is not None and             (v is None or abs(pot - v) > 0.01)
         cv = self.cv_part(knob, layer, state)
         cvq = None if cv is None else (int(round(cv[0] * 100)), int(round(cv[1] * 100)))
         key = (None if v is None else int(round(v * 100)), colour, int(round(pot * 100)) if held else None, cvq)
@@ -262,17 +277,17 @@ class KnobPage(object):
             x0 = 18 + i * (bw + 12)
             lab = info.button(layer, b, state.inst)
             note = info.note(layer, b)
-            face = TEXT if on else BAR
-            c.fill(x0, BTN_TOP, bw, H - 14 - BTN_TOP, EDGE)
+            face = LIT if on else BAR
+            c.fill(x0, BTN_TOP, bw, H - 14 - BTN_TOP, LIT_EDGE if on else EDGE)
             c.fill(x0 + 2, BTN_TOP + 2, bw - 4, H - 18 - BTN_TOP, face)
-            c.text("reg14", b.upper(), x0 + 12, BTN_TOP + 7, BG if on else DIM, face)
+            c.text("reg14", b.upper(), x0 + 12, BTN_TOP + 7, LIT_EDGE if on else DIM, face)
             lines = c.fonts["bold21"].fit(lab or u"\u2014", bw - 24, 1 if note else 2)
             y = BTN_TOP + 28 if (len(lines) == 2 or note) else BTN_TOP + 38
             for ln in lines:
-                c.text("bold21", ln, x0 + 12, y, BG if on else (TEXT if lab else FAINT), face)
+                c.text("bold21", ln, x0 + 12, y, TEXT if lab else FAINT, face)
                 y += 25
             if note:
-                c.text("reg15", c.fonts["reg15"].fit(note, bw - 24, 1)[0], x0 + 12, y + 2, BG if on else DIM, face)
+                c.text("reg15", c.fonts["reg15"].fit(note, bw - 24, 1)[0], x0 + 12, y + 2, DIM, face)
 
 
 class HelpPage(object):

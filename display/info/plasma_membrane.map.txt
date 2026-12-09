@@ -10,8 +10,8 @@ about = Eli Pechman's Pd voice. Two banks of four harmonics, each tied to the fu
 [main]
 pitch = PITCH | The fundamental
 speed = HARMONIC SELECTION | Scans the harmonics: left half through bank 1, right half through bank 2
-start = bank 1 RATIO num / den | 
-size = bank 2 RATIO num / den | 
+start = bank 1 RATIO num / den | Bank 1's harmonic ratio: numerator / denominator
+size = bank 2 RATIO num / den | Bank 2's harmonic ratio: numerator / denominator
 density = bank 1 RATIO num / den | 
 overlap = bank 2 RATIO num / den | 
 window = bank 2 MODULATION | Bank 2's modulation amount
@@ -25,3 +25,6 @@ freeze = B2 RANGE | Harmonic ratio range, bank 1 / bank 2
 [alt]
 pitch = Pitch offset | Pitch offset (both outputs)
 speed = Phase modulation amount... | Phase modulation amount from in L (both outputs)
+start = Mix harmonics 1 & 2 | Mix harmonics 1 & 2 (bank 1 / bank 2), harmonics output only
+density = Mix harmonics 3 & 4 | Mix harmonics 3 & 4 (bank 1 / bank 2)
+blend = Left of noon | Left of noon: phase-modulate the main out; right: mix with it. Noon = off

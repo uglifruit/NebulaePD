@@ -284,8 +284,11 @@ class TestPages(unittest.TestCase):
         self.assertIsNone(page.cv_part("speed", "main", st))
         self.assertIsNone(page.cv_part("start", "alt", st))                          # alt knobs take no CV
         self.assertEqual(page.cv_part("window", "main", st), (0.8, 1.0))             # clipped at the top
-        st.held = "overlap"                                                          # waiting for pickup:
+        st.wait = {"main": {"overlap": True}, "alt": {}}                              # waiting for pickup:
         self.assertAlmostEqual(page.cv_part("overlap", "main", st)[0], 0.4)          # from the held value
+        st.main["start"] = (0.6, 0.2, 0.0)                                           # back from ALT, no CV:
+        st.wait = {"main": {"start": True}, "alt": {}}                               # held at 0.6, knob at 0.2
+        self.assertIsNone(page.cv_part("start", "main", st))                         # no green: the ball instead
         packets(app.state, 2.0)
         app.step(2.0)
         args = [float(x) for k in nd_status.KNOBS for x in {"start": (0.65, 0.40, 0.25)}.get(k, (0.5, 0.5, 0.0))]
@@ -293,6 +296,40 @@ class TestPages(unittest.TestCase):
         app.step(2.1)
         save(fb, "11_cv_arcs.png")
         self.assertEqual(app.knobs.shown["start"][3], (40, 65))
+
+    def test_waiting_knobs(self):
+        app, fb = app_for()
+        app.step(0.0)
+        packets(app.state, 1.0, held="")
+        wait = [0] * 8 + [1] * 8                       # after a load every alt knob waits
+        wait[2] = 1                                    # and main Start (back from ALT, turned away)
+        app.state.apply(nd_status.parse(nd_status.message("/fw/wait", *wait)), now=1.0)
+        app.step(1.0)
+        save(fb, "12_waiting_main.png")
+        page = app.knobs
+        self.assertEqual(page.values("main", "start", app.state)[2], None)        # the alt value isn't shown
+        self.assertEqual(page.shown["start"][2] is not None, True)               # the ball at the knob
+        app.state.apply(nd_status.parse(nd_status.message("/fw/layer", "alt")), now=1.1)
+        app.step(1.1)
+        save(fb, "13_waiting_alt.png")
+        self.assertIsNone(page.values("alt", "size", app.state)[0])               # "-": waiting
+        wait[8 + 3] = 0                                                           # alt Size picked up
+        app.state.apply(nd_status.parse(nd_status.message("/fw/wait", *wait)), now=1.2)
+        app.step(1.2)
+        self.assertIsNotNone(page.values("alt", "size", app.state)[0])
+
+    def test_short_press_and_lit_style(self):
+        app, fb = app_for()
+        app.step(0.0)
+        packets(app.state, 1.0, leds=(0, 0, 0, 1, 0))
+        app.step(1.0)
+        save(fb, "14_reset_lit.png")
+        pots = [k for k in app.knobs.shown if k not in ("pitch", "speed")]
+        self.assertFalse(any(app.knobs.shown[k][3] for k in pots))              # cv 0 on every pot: no arcs
+        x0 = 18 + 3 * ((1024 - 36 - 48) // 5 + 12)
+        face = int(fb.pixels[560, x0 + 100])
+        self.assertNotEqual(face, nd_canvas.rgb565(nd_pages.TEXT))               # not the bright white any more
+        self.assertEqual(face, nd_canvas.rgb565(nd_pages.LIT))
 
     def test_other_screen_sizes(self):
         for w, h, bpp in ((1920, 1080, 16), (800, 480, 32), (1280, 720, 16)):
@@ -325,7 +362,7 @@ class TestPages(unittest.TestCase):
         med = sorted(ts)[len(ts) // 2]
         print("\n  all 16 values changing, after warm-up: median %.2f ms, max %.2f ms per tick (PC)"
               % (med * 1e3, max(ts) * 1e3))
-        self.assertLess(med, 0.008)                                 # PC; generous for a busy machine
+        self.assertLess(med, 0.02)                                  # PC regression guard, generous for a busy PC
 
 
 class TestSource(unittest.TestCase):

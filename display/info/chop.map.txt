@@ -40,3 +40,4 @@ window = Slice edges | Slice edges: tight 1 ms fades → soft 20 ms fades
 window.default = 1.5 ms
 blend = Stutter | Stutter: the chance that a hit repeats the slice of the hit before it (beat-repeat)
 blend.default = off
+source = All of the above back to... | All of the above back to their defaults

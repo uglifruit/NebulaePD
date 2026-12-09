@@ -25,4 +25,5 @@ freeze = Percussion | Percussion (four-operator phase modulation)
 [alt]
 pitch = Bass drum's pitch range | Bass drum's pitch range (keeps it low)
 speed = Input gain | Audio input gain
+start = How much that setting is... | How much that setting is randomised on each hit (unlocked drums only)
 window = Choose the shared effect | Choose the shared effect

@@ -1616,6 +1616,7 @@ class TestDisplaySender(unittest.TestCase):
         self.assertEqual(len(got["/fw/alt"]), 16)
         self.assertEqual(got["/fw/held"], [""])
         self.assertEqual(len(got["/fw/leds"]), 5)
+        self.assertEqual(got["/fw/wait"], [0] * 16)
         self.assertNotIn("/fw/select", got)
 
     def test_throttle_changes_and_refresh(self):
@@ -1633,7 +1634,7 @@ class TestDisplaySender(unittest.TestCase):
         self.assertAlmostEqual(got["/fw/main"][3 * 3], 0.9, places=5)      # size = the 4th knob, effective
         self.s.t += 1.0
         self.s.tick(self.ch, self.ui)
-        self.assertEqual(len(self.s.got()), 6)                             # the 1 s refresh: everything
+        self.assertEqual(len(self.s.got()), 7)                             # the 1 s refresh: everything
 
     def test_layers_and_leds(self):
         self.ch.enterSecondaryMode()
@@ -1791,6 +1792,32 @@ class TestDisplaySender(unittest.TestCase):
         self.s.t += 0.15
         self.s.tick(self.ch, self.ui)
         self.assertEqual(self.s.got()["/fw/main"][2 * 3 + 2], 0.25)       # start = 3rd knob, its cv
+
+    def test_wait_flags(self):
+        self.ch.channeldict["start"].isResisting = lambda: True            # held after a layer change
+        self.ch.altchanneldict["blend_alt"].isResisting = lambda: True     # an alt knob not yet picked up
+        self.s.tick(self.ch, self.ui)
+        wait = self.s.got()["/fw/wait"]
+        self.assertEqual(wait[2], 1)                                       # main start (3rd knob)
+        self.assertEqual(wait[8 + 7], 1)                                   # alt blend (8th)
+        self.assertEqual(sum(wait), 2)
+
+    def test_a_short_press_is_remembered(self):
+        self.s.tick(self.ch, self.ui)
+        self.s.got()
+        reset = self.ch.channeldict["reset"]
+        self.s.t += 0.02
+        reset.setValue(1)                                                  # a 10 ms trigger between packets
+        self.s.tick(self.ch, self.ui)
+        reset.setValue(0)
+        self.s.t += 0.02
+        self.s.tick(self.ch, self.ui)
+        self.s.t += 0.08
+        self.s.tick(self.ch, self.ui)                                      # the packet: Reset was lit
+        self.assertEqual(self.s.got()["/fw/leds"][3], 1.0)
+        self.s.t += 0.11
+        self.s.tick(self.ch, self.ui)                                      # and off again in the next
+        self.assertEqual(self.s.got()["/fw/leds"][3], 0.0)
 
 class TestDisplayLaunch(unittest.TestCase):
     def setUp(self):

@@ -367,7 +367,19 @@ keeps understanding them (inert unless something sends one), for an instrument t
     4. Play for a few minutes; listen for anything different in the audio.
     5. Bring back `display_report.txt` from the stick (load `14_display` once more first, so the report includes
        the display's log and CPU figures).
-- **D3: firmware uf2_6, built 2026-12-08, not installed** (install and test: `docs/FIRMWARE.md`, "To do").
+- **D3 on hardware 2026-12-09: uf2_6 installed, "looks great"; navigation "excellent".** The owner's notes and the fixes
+  (display files on the stick; firmware uf2_7, `docs/FIRMWARE.md`):
+  1. alt knobs showed ~100 % ("5 o'clock") after a load: their value is stale until Source is held, and the firmware
+     holds them at the reset default anyway, so an alt knob waiting for pickup now shows "-" with the ball at the
+     physical knob (`/fw/wait`, uf2_7);
+  2. back from ALT a held knob showed a green CV arc, and the arc left marks when it went: the arc now measures from
+     the held value when the knob waits (and only appears when the firmware reads CV on that jack), and an empty
+     band also clears the knob dot;
+  3. topo (and spectral) showed no alt meanings: their guides write the alt layer as a bold line plus a plain-name
+     table, or one paragraph; `tools/nebinfo.py` now reads both (no guide changed);
+  4. a short tap on File / Reset didn't always show: uf2_7 remembers a press between packets;
+  5. a lit button was a bright white block (a clock on Reset strobed): now a soft blue-grey face with a blue edge.
+- **D3: firmware uf2_6, built 2026-12-08** (install and test: `docs/FIRMWARE.md`, "To do").
   - `displaysender.py`: the §5.2 messages from `ui.update()` (changes at most every 0.1 s, everything every 1 s,
     cached values only), load events from `nebulae.py`, and the launcher in `fileloader.reload` (runs
     `display/start.sh` once per boot if the stick has it and the display isn't running). `display = 0` = off.

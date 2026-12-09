@@ -173,7 +173,9 @@ class Canvas(object):
             cov = np.clip(width / 2.0 + 0.5 - np.abs(r - radius), 0.0, 1.0) * (ang <= 270.0)
             idx = np.where(cov > 0, np.round(ang / 270.0 * STEPS), -1).astype(np.int16)
             lit = blend((cov * 255).astype(np.uint8), colour, bg)
-            g = (idx, lit, np.uint16(rgb565(bg)), idx >= 0)
+            # the mask is wider than the arc: drawing an empty band also clears the knob dot that sat on it
+            clear = (np.abs(r - radius) <= width / 2.0 + 5) & (r > radius - 6)
+            g = (idx, lit, np.uint16(rgb565(bg)), clear)
             self.bands[(colour, bg, radius, width)] = g
         idx, lit, blank, mask = g
         if lo is None or hi is None:

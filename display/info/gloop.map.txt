@@ -19,13 +19,13 @@ window = CROSSFADE at loop edges | crossfade at the sub-loop edges (all heads); 
 blend = input <-> loop mix | dry input ↔ loop playback; Notes: CW = loops only
 record = REC/OVD | 1st press: start recording. 2nd press: close the loop and start playing. Later presses: overdub on/off
 file = PAUSE | pause the selected head (it fades and winds down like tape). Press again: it restarts from the top
-source = HEAD bit1 | 
+source = HEAD bit1 | select the head (see above)
 reset = RESTART | restart all heads from the start of their sub-loops
 freeze = HEAD bit2 | 
 
 [alt]
 pitch = INTERVAL of selected head | interval of the selected head: semitones above/below the global pitch, ±2 octaves. The Pitch LEDs show the amount. Set it per head (select the head, hold Source, turn)
-start = VOLUME head 1 | 
+start = VOLUME head 1 | volume of heads 1 / 2 / 3 / 4 (Gloop's four volume pots)
 size = VOLUME head 2 | 
 density = VOLUME head 3 | 
 overlap = VOLUME head 4 | 

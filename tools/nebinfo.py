@@ -300,13 +300,21 @@ def panel_labels(code):
 
 
 # ---------------------------------------------------------------------------------------------------- controls
-def row_controls(first):
-    """Controls named in bold in a table's first cell, and the rest of the cell ('held', '+ 1 V/oct', ...)."""
+def row_controls(first, plain_ok=False):
+    """Controls named in bold in a table's first cell, and the rest of the cell ('held', '+ 1 V/oct', ...).
+    plain_ok: the table's first column is headed Knob/Control/Button, so a plain first word counts too
+    ("| start | ... |", "| speed encoder | ... |" in topo's guide)."""
     names = []
     for b in re.findall(r"\*\*(.+?)\*\*", first):
         n = NAMES.get(plain(b).lower())
         if n and n not in names:
             names.append(n)
+    if not names and plain_ok:
+        words = plain(first).lower().replace("alt ", "").split()
+        n = NAMES.get(words[0]) if words else None
+        if n:
+            names.append(n)
+            return names, ""
     rest = plain(re.sub(r"\*\*(.+?)\*\*", "", first))
     rest = re.sub(r"\balt\b", "", rest).strip(" ,/")
     if re.match(r"^\([^)]*\)$", rest):    # "(next)": a reminder, not a different action
@@ -316,7 +324,7 @@ def row_controls(first):
 
 def is_alt_heading(h):
     h = plain(h).lower()
-    return h.startswith("alt") or h.startswith("secondary") or "(hold source)" in h
+    return h.startswith("alt") or h.startswith("secondary") or "(hold source)" in h or "(alt layer)" in h
 
 
 def parse(text):
@@ -342,6 +350,17 @@ def parse(text):
                 seen_h1 = True
             alt_ctx = is_alt_heading(b[2])
             heading = plain(b[2])
+        elif b[0] == "p" and re.match(r"^\*\*[^*]+:?\*\*:?$", b[1].strip()):
+            alt_ctx = is_alt_heading(b[1])               # a bold line as a heading: "**Alt layer (hold Source):**"
+            heading = plain(b[1])
+        elif b[0] == "p" and re.match(r"^\*\*alt layer", b[1].strip(), re.I):
+            # an alt layer told in one paragraph (spectral): "**Alt layer (hold Source):** start = **stereo spread**;
+            # size = **gather decay** (CCW ~ 1 s, ...); ..."
+            for m in re.finditer(r"\b(%s)\s*=\s*\*\*(.+?)\*\*\s*(\([^)]*\))?" % "|".join(nebinfo.KNOBS), b[1]):
+                knob, label = m.group(1), plain(m.group(2))
+                data["labels"].setdefault(("alt", knob), short(label[:1].upper() + label[1:], []))
+                desc = label[:1].upper() + label[1:] + ((" " + plain(m.group(3))) if m.group(3) else "")
+                data["desc"].setdefault(("alt", knob), desc)
         elif b[0] == "p" and seen_h1 and not data["about"] and not alt_ctx:
             data["about"] = plain(b[1])
             about_open = data["about"].endswith(":")
@@ -357,7 +376,7 @@ def parse(text):
             for r in rows:
                 if not r or not r[0]:
                     continue
-                names, rest = row_controls(r[0])
+                names, rest = row_controls(r[0], heads and heads[0] in ("knob", "control", "button", "button / jack"))
                 if not names:
                     continue
                 layer = "alt" if (alt_ctx or plain(r[0]).lower().startswith("alt ")) else "main"

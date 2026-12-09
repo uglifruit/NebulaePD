@@ -27,3 +27,9 @@ freeze = FREEZE | Freeze the spectrum: hold the magnitudes (see below). A gate i
 freeze.led = on = frozen
 
 [alt]
+start = Stereo spread | Stereo spread
+size = Gather decay | Gather decay (CCW ≈ 1 s, CW ≈ 60 s to silence)
+density = Tape wow | Tape wow
+overlap = Tape feedback | Tape feedback
+window = Tape time | Tape time (25 ms – 2 s)
+blend = Tape mix | Tape mix (CCW = off)

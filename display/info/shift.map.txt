@@ -34,3 +34,4 @@ density = Low cut in the loop | Low cut in the loop (20 to 500 Hz): keeps down-s
 density.default = 27 Hz
 overlap = Wow rate | Wow rate (0.1 to 5 Hz)
 overlap.default = about 0.5 Hz
+source = All of the above back to... | All of the above back to their defaults

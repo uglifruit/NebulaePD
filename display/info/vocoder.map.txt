@@ -40,3 +40,4 @@ window = Track glide | Track glide: how smoothly the tracked chord moves (0–50
 window.default = 30 ms
 blend = Noise gate threshold | Noise gate threshold (−80 … −20 dB): below it the bands close, so hiss doesn't play the carrier
 blend.default = −60 dB
+source = All of the above back to... | All of the above back to their defaults

@@ -8,7 +8,10 @@
 #              (knob and cv to whole percent; for Pitch and Speed "knob" is the encoder's part, cv = effective - knob)
 #   /fw/alt    16 floats: the same eight alt knobs, each effective, knob (alt Speed, the input gain 0..32, as 0..1)
 #   /fw/held   the knob waiting for pickup that was turned last ("" = none; the same rule as the LED guide)
-#   /fw/leds   5 floats: record file source reset freeze, the latch/LED state of the layer shown
+#   /fw/leds   5 floats: record file source reset freeze, the latch/LED state of the layer shown; a press between
+#              two packets is remembered (a 10 ms Reset trigger still shows)
+#   /fw/wait   16 ints: the eight main then the eight alt knobs, 1 = held, waiting for the knob to pick it up
+#              (after a layer change, and every alt knob after a load until turned to its default)
 #   /fw/select bank page running name name ...   while the selector is open: the bank shown, its page (0-based),
 #              the running instrument's index in it (-1 = not this bank), every name in it
 # tick() runs at the end of ui.update(): at most every 0.1 s it reads the cached control values (no ADC reads, no
@@ -100,6 +103,7 @@ class DisplaySend(object):
         self.last = {}
         self.next_tick = 0.0
         self.last_full = -1e9
+        self.led_peak = None       # the brightest each button was since the last packet
 
     def send(self, messages):
         if not messages or not self.enabled:
@@ -152,6 +156,22 @@ class DisplaySend(object):
             alt += [round(eff, 3), round(pot, 3)]
         out.append(("/fw/alt", alt))
         out.append(("/fw/held", [self.held(ch, layer)]))
+        wait = []
+        for k in KNOBS:
+            wait.append(1 if _num(ch.channeldict[k], "isResisting", 0.0) else 0)
+        for k in KNOBS:
+            wait.append(1 if _num(ch.altchanneldict[k + "_alt"], "isResisting", 0.0) else 0)
+        out.append(("/fw/wait", wait))
+        leds = self.leds_now(ch, layer)
+        if self.led_peak is not None and len(self.led_peak) == len(leds):
+            leds = [max(a, b) for a, b in zip(leds, self.led_peak)]
+        self.led_peak = None
+        out.append(("/fw/leds", leds))
+        if layer == "selector" and ui is not None:
+            out.append(("/fw/select", self.selector(ch, ui)))
+        return out
+
+    def leds_now(self, ch, layer):
         leds = []
         for b in BUTTONS:
             if layer == "alt":
@@ -159,10 +179,7 @@ class DisplaySend(object):
                 leds.append(_num(c, "getLEDValue") if c is not None else 0.0)
             else:
                 leds.append(_num(ch.channeldict.get(b), "getLEDValue"))
-        out.append(("/fw/leds", [min(1.0, max(0.0, v)) for v in leds]))
-        if layer == "selector" and ui is not None:
-            out.append(("/fw/select", self.selector(ch, ui)))
-        return out
+        return [min(1.0, max(0.0, v)) for v in leds]
 
     def held(self, ch, layer):
         """The knob waiting for pickup that was turned last (as pickupguide.choose), or ""."""
@@ -204,6 +221,12 @@ class DisplaySend(object):
             return 0
         now = self.clock()
         if now < self.next_tick:
+            # between packets: remember any button press (a trigger lasts ~10 ms, a packet comes every 100)
+            try:
+                leds = self.leds_now(ch, layer_of(ch.mode()))
+                self.led_peak = leds if self.led_peak is None else [max(a, b) for a, b in zip(leds, self.led_peak)]
+            except Exception:
+                pass
             return 0
         self.next_tick = now + PERIOD
         try:

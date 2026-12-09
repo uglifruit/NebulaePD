@@ -11,6 +11,7 @@
 #      /fw/alt    ,f*16 the same eight alt knobs: effective, knob
 #      /fw/held   ,s    the knob waiting for pickup, "" = none
 #      /fw/leds   ,f*5  record file source reset freeze LEDs (0..1) of the layer shown
+#      /fw/wait   ,i*16 main then alt knobs: 1 = held, waiting for the knob to pick it up
 #      /fw/select ,siis* while the selector is open: bank shown, page (0-based), running index (-1 = not this
 #                       bank), then every name in the bank
 # 3. Instruments themselves (optional, DISPLAY.md 5.5): /display/<key> <float|int|string>, e.g. /display/file 2.
@@ -100,6 +101,7 @@ class State(object):
         self.main = {}                 # knob -> (effective, knob, cv)
         self.alt = {}                  # knob -> (effective, knob)
         self.held = ""
+        self.wait = {"main": {}, "alt": {}}   # knob -> True while it waits for pickup
         self.leds = {}
         self.inst = {}                 # /display/<key> values from the instrument
         self.select = None             # (bank, page, running, [names]) while the selector is open
@@ -142,6 +144,12 @@ class State(object):
             elif addr == "/fw/held" and args:
                 if args[0] != self.held:
                     self.held = args[0]
+                    self.changed.add("values")
+            elif addr == "/fw/wait" and len(args) >= 16:
+                new = {"main": dict((k, bool(args[i])) for i, k in enumerate(KNOBS)),
+                       "alt": dict((k, bool(args[8 + i])) for i, k in enumerate(KNOBS))}
+                if new != self.wait:
+                    self.wait = new
                     self.changed.add("values")
             elif addr == "/fw/leds" and len(args) >= 5:
                 new = dict((b, args[i]) for i, b in enumerate(BUTTONS))

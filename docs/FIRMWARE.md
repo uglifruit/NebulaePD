@@ -10,7 +10,20 @@ Goal: a custom Nebulae firmware for the owner's **Pi 4** unit (stock v2.1.2) wit
 Pitch, fixes, Pd externals copied from the stick, `_`-prefixed abstractions hidden from the selector) → `uf1b` (back-channel) → `uf2` (SuperCollider).
 
 ## To do
-**Built 2026-12-08, not installed: uf2_6, the companion display** (`docs/DISPLAY.md`). Not on the stick; the owner
+**Built 2026-12-09, not installed: uf2_7, the owner's first display fixes.** Only `displaysender.py` and the VERSION
+line differ from uf2_6.
+- `/fw/wait`: which knobs are held waiting for pickup (main and alt). The display then shows the pickup ball, not a
+  CV arc, for a knob held after leaving ALT, and "-" for an alt knob not yet picked up after a load (the firmware
+  holds it at the reset default, and its reported value is stale until Source is held: it showed as ~100 %, the
+  owner's "5 o'clock").
+- `/fw/leds` remembers a press between two packets, so a short tap on File / Reset (a ~10 ms trigger) shows.
+- Install as uf2_6 (zip to the stick root, CV/gate cables out). Revert: uf2_6's zip.
+- 95 logic tests (2 new), 15 build. sha256 `c5dc62a01fe1e25ed121fe6f9a502f321fb4069b0d649a88ec2f7c05ab2d6679`.
+
+**Installed and confirmed 2026-12-09: uf2_6** ("Looks great": live rings, alt view, selector page, start at boot;
+navigation "excellent"). The owner's notes led to uf2_7 above.
+
+**Built 2026-12-08: uf2_6, the companion display** (`docs/DISPLAY.md`). Not on the stick; the owner
 decides when (the screen adaptor is on order).
 - **What changes:** with a `display/` folder on the stick, the HDMI display starts by itself at the first instrument
   load after power-on (that load takes a few seconds longer, once). Its knob rings, alt layer, pickup dot, lit

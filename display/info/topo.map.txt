@@ -25,3 +25,17 @@ freeze = LOCK | Lock: no automatic mutation, no drift. Record still mutates
 freeze.led = on = locked
 
 [alt]
+speed = Swing | Swing: click = straight; 8 detents either way = full 12/8 (triplet); in between = in between
+speed.default = straight
+start = Kick fill | Kick fill offset (± around the main Fill)
+start.default = centre = none
+size = Snare + clap fill | Snare + clap fill offset
+size.default = centre
+density = Hats fill | Hats fill offset
+density.default = centre
+overlap = Perc fill | Perc fill offset
+overlap.default = centre
+window = Length | Length 4 / 8 / 16 / 32 steps (four zones; always 4/4)
+window.default = 32 (top quarter)
+blend = Decay | Decay: the whole kit ×0.25 (tight) – ×4 (boomy)
+blend.default = ×1 at centre

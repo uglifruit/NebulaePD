@@ -10,7 +10,7 @@ about = Qu-Bit's built-in one-shot player. Four buttons (or gates) each fire a f
 [main]
 pitch = PITCH OF ALL, 1V/oct | Pitch of every voice: the click = the files' own pitch
 speed = not used | 
-start = TUNE VOICE 1 | 
+start = TUNE VOICE 1 | Each voice's own tuning (voices 1 / 2 / 3 / 4): noon = no change, ±3 octaves
 size = TUNE VOICE 3 | 
 density = TUNE VOICE 2 | 
 overlap = TUNE VOICE 4 | 
@@ -29,5 +29,8 @@ freeze.led = flash
 
 [alt]
 speed = Input gain | The Nebulae's input gain
+start = How much of each file plays | How much of each file plays (voices 1–4): fully clockwise = all of it
+start.default = all
 window = Sample-rate reduction | Sample-rate reduction (lo-fi)
 window.default = off
+record = Stop that voice | Stop that voice
