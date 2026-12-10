@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" role="img" aria-labelledby="t d">
+<title id="t">Choosing an instrument: stock against the custom firmware</title>
+<desc id="d">Stock: Pitch slides a five-instrument window one instrument at a time with a green light that never shows the position, three banks, pick then click Speed to load. Custom: Pitch moves a whole page of five, the Pitch light colour shows the page, four banks including SuperCollider, a lit button loads at once, no limit.</desc>
+<style>
+  .bg{fill:#fcfcfb} .ink{fill:#0b0b0b} .ink2{fill:#52514e} .mute{fill:#898781}
+  .grid{stroke:#e1e0d9} .axis{stroke:#898781} .ring{stroke:#fcfcfb}
+  .new{stroke:#2a78d6} .newf{fill:#2a78d6} .old{stroke:#eb6834} .oldf{fill:#eb6834}
+  .knob{stroke:#898781} .panel{fill:#f1f0ec} .btn{fill:#e6e5df;stroke:#b9b8b1} .btnlit{fill:#fff6cf;stroke:#d9a400}
+  .blab{fill:#52514e} .blablit{fill:#52514e}
+  .ray{stroke:#d9a400} .tile{fill:#ffffff;stroke:#b9b8b1} .tilerun{fill:#ffffff;stroke:#0b0b0b}
+  .win{stroke:#eb6834;fill:none} .pg{stroke:#2a78d6;fill:none}
+  text{font-family:system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif}
+  @media (prefers-color-scheme: dark){
+    .bg{fill:#1a1a19} .ink{fill:#f0efec} .ink2{fill:#c3c2b7} .grid{stroke:#2c2c2a} .ring{stroke:#1a1a19}
+    .new{stroke:#3987e5} .newf{fill:#3987e5} .old{stroke:#d95926} .oldf{fill:#d95926}
+    .panel{fill:#242423} .btn{fill:#3a3a38;stroke:#57564f} .btnlit{fill:#fff6cf;stroke:#ffd34d} .ray{stroke:#ffd34d}
+    .blab{fill:#c3c2b7}
+    .tile{fill:#2c2c2a;stroke:#57564f} .tilerun{fill:#2c2c2a;stroke:#f0efec}
+    .win{stroke:#d95926} .pg{stroke:#3987e5}
+  }
+</style>
+<rect class="bg" x="0" y="0" width="900" height="470" rx="10"/>
+<text class="ink" x="24.0" y="34.0" font-size="17" text-anchor="start" font-weight="600">Choosing an instrument</text>
+<rect class="panel" x="24" y="52" width="406" height="400" rx="8"/>
+<text class="ink" x="40.0" y="78.0" font-size="15" text-anchor="start" font-weight="600">Stock firmware</text>
+<rect class="panel" x="470" y="52" width="406" height="400" rx="8"/>
+<text class="ink" x="486.0" y="78.0" font-size="15" text-anchor="start" font-weight="600">Custom firmware</text>
+<text class="ink2" x="40.0" y="104.0" font-size="12" text-anchor="start" font-weight="normal">Turn Pitch: the five buttons slide along ONE instrument per click</text>
+<rect class="tile" x="40" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="52.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">1</text>
+<rect class="tile" x="67" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="79.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">2</text>
+<rect class="tile" x="94" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="106.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">3</text>
+<rect class="tile" x="121" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="133.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">4</text>
+<rect class="tile" x="148" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="160.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">5</text>
+<rect class="tile" x="175" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="187.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">6</text>
+<rect class="tile" x="202" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="214.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">7</text>
+<rect class="tile" x="229" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="241.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">8</text>
+<rect class="tile" x="256" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="268.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">9</text>
+<rect class="tile" x="283" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="295.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">10</text>
+<rect class="tile" x="310" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="322.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">11</text>
+<rect class="tile" x="337" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="349.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">12</text>
+<rect class="tile" x="364" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="376.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">13</text>
+<rect class="tile" x="391" y="120" width="25" height="26" rx="4"/>
+<text class="mute" x="403.5" y="137.0" font-size="10" text-anchor="middle" font-weight="normal">14</text>
+<rect class="win" x="199" y="116" width="139" height="34" rx="6" stroke-width="2.5"/>
+<text class="ink2" x="269.5" y="170.0" font-size="11" text-anchor="middle" font-weight="normal">the five buttons now show 7-11</text>
+<text class="mute" x="42.0" y="170.0" font-size="11" text-anchor="start" font-weight="normal">← 1 click →</text>
+<text class="ink" x="40.0" y="238.0" font-size="13" text-anchor="start" font-weight="600">Pitch light</text>
+<text class="ink2" x="40.0" y="256.0" font-size="12" text-anchor="start" font-weight="normal">always green: it never says where you are</text>
+<text class="ink" x="40.0" y="281.0" font-size="13" text-anchor="start" font-weight="600">Banks</text>
+<text class="ink2" x="40.0" y="299.0" font-size="12" text-anchor="start" font-weight="normal">3: Csound · factory · Pure Data</text>
+<text class="ink" x="40.0" y="324.0" font-size="13" text-anchor="start" font-weight="600">To load</text>
+<text class="ink2" x="40.0" y="342.0" font-size="12" text-anchor="start" font-weight="normal">press a button to pick it, then click Speed</text>
+<text class="ink" x="40.0" y="367.0" font-size="13" text-anchor="start" font-weight="600">Where you are</text>
+<text class="ink2" x="40.0" y="385.0" font-size="12" text-anchor="start" font-weight="normal">an end button blinks if there are more beyond it</text>
+<text class="ink" x="40.0" y="410.0" font-size="13" text-anchor="start" font-weight="600">After a reboot</text>
+<text class="ink2" x="40.0" y="428.0" font-size="12" text-anchor="start" font-weight="normal">instruments past the fifth could show in the wrong place</text>
+<text class="ink2" x="486.0" y="104.0" font-size="12" text-anchor="start" font-weight="normal">Turn Pitch: one whole PAGE of five per click</text>
+<rect class="tile" x="486.0" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="497.2" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="508.4" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="519.6" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="530.8" y="120" width="9" height="26" rx="2"/>
+<circle cx="513.0" cy="164" r="7" fill="#ffffff" stroke="#898781" stroke-width="1"/>
+<text class="mute" x="513.0" y="186.0" font-size="10" text-anchor="middle" font-weight="normal">1-5</text>
+<rect class="tile" x="548.0" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="559.2" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="570.4" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="581.6" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="592.8" y="120" width="9" height="26" rx="2"/>
+<circle cx="575.0" cy="164" r="7" fill="#ff9a1f" stroke="#898781" stroke-width="1"/>
+<text class="mute" x="575.0" y="186.0" font-size="10" text-anchor="middle" font-weight="normal">6-10</text>
+<rect class="tile" x="610.0" y="120" width="9" height="26" rx="2"/>
+<rect class="tilerun" x="621.2" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="632.4" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="643.6" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="654.8" y="120" width="9" height="26" rx="2"/>
+<circle cx="637.0" cy="164" r="7" fill="#ffe12e" stroke="#898781" stroke-width="1"/>
+<text class="mute" x="637.0" y="186.0" font-size="10" text-anchor="middle" font-weight="normal">11-15</text>
+<rect class="tile" x="672.0" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="683.2" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="694.4" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="705.6" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="716.8" y="120" width="9" height="26" rx="2"/>
+<circle cx="699.0" cy="164" r="7" fill="#2f7dff" stroke="#898781" stroke-width="1"/>
+<text class="mute" x="699.0" y="186.0" font-size="10" text-anchor="middle" font-weight="normal">16-20</text>
+<rect class="tile" x="734.0" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="745.2" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="756.4" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="767.6" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="778.8" y="120" width="9" height="26" rx="2"/>
+<circle cx="761.0" cy="164" r="7" fill="#22c55e" stroke="#898781" stroke-width="1"/>
+<text class="mute" x="761.0" y="186.0" font-size="10" text-anchor="middle" font-weight="normal">21-25</text>
+<rect class="tile" x="796.0" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="807.2" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="818.4" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="829.6" y="120" width="9" height="26" rx="2"/>
+<rect class="tile" x="840.8" y="120" width="9" height="26" rx="2"/>
+<circle cx="823.0" cy="164" r="7" fill="#a855f7" stroke="#898781" stroke-width="1"/>
+<text class="mute" x="823.0" y="186.0" font-size="10" text-anchor="middle" font-weight="normal">26-30</text>
+<text class="ink2" x="486.0" y="206.0" font-size="11" text-anchor="start" font-weight="normal">then the six colours again, blinking slowly (31-60), then fast (61 on)</text>
+<text class="ink" x="486.0" y="238.0" font-size="13" text-anchor="start" font-weight="600">Pitch light</text>
+<text class="ink2" x="486.0" y="256.0" font-size="12" text-anchor="start" font-weight="normal">shows the page: white, orange, yellow, blue, green, purple</text>
+<text class="ink" x="486.0" y="281.0" font-size="13" text-anchor="start" font-weight="600">Banks</text>
+<text class="ink2" x="486.0" y="299.0" font-size="12" text-anchor="start" font-weight="normal">4: Csound · factory · Pure Data · SuperCollider (blue)</text>
+<text class="ink" x="486.0" y="324.0" font-size="13" text-anchor="start" font-weight="600">To load</text>
+<text class="ink2" x="486.0" y="342.0" font-size="12" text-anchor="start" font-weight="normal">press a lit button: it loads at once (bright = playing)</text>
+<text class="ink" x="486.0" y="367.0" font-size="13" text-anchor="start" font-weight="600">Where you are</text>
+<text class="ink2" x="486.0" y="385.0" font-size="12" text-anchor="start" font-weight="normal">it opens on the page that is playing</text>
+<text class="ink" x="486.0" y="410.0" font-size="13" text-anchor="start" font-weight="600">How many</text>
+<text class="ink2" x="486.0" y="428.0" font-size="12" text-anchor="start" font-weight="normal">no limit: every file in a bank is reachable</text>
+</svg>

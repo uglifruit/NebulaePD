@@ -10,6 +10,9 @@ Data. This project began as a few Pure Data patches. It now includes:
 - an **HDMI companion display**, which shows what every knob and button does as you play;
 - an illustrated manual covering all of it.
 
+**On stock firmware?** [Why switch](docs/WHY_SWITCH.md) shows, with pictures, what changes: faster V/oct, page-by-page
+instrument choice, knobs that pick up after the ALT layer, and the optional screen.
+
 ![The Nebulae in a rack, with a small HDMI screen above it showing the companion display for tangle](docs/img/nebulae_display.jpg)
 
 *The companion display on a small HDMI screen above the rack, playing tangle. The title, [BENJOLIN], is what tangle
@@ -116,6 +119,8 @@ author's module since 9 December 2026. It adds:
 - **A private Csound plugin folder**, which Pearls uses.
 - **A stick `radio/` folder** for sc_radio's stations.
 - **Live values for the companion display.**
+
+[Why switch from stock](docs/WHY_SWITCH.md) explains each of these with diagrams and the measured numbers.
 
 **Read before installing:**
 - The firmware is built from the module's own Pi 4 firmware tree (`firmware/base`), not from GitHub's v2.1.2.

@@ -255,6 +255,9 @@ RELEASE_NOTES = """
 Custom firmware **%(v)s**, the instruments, the companion display and the manual, in one download:
 **`%(name)s.zip`**. Unzip it and read `READ_ME_FIRST.txt` before anything else.
 
+**On stock firmware?** [Why switch](https://github.com/uglifruit/nebulae-unbound/blob/main/docs/WHY_SWITCH.md)
+shows, with pictures, what changes.
+
 ### What's in it
 - **Firmware %(v)s** (`copy_to_stick/neb_update.zip`), built from Qu-Bit's own Pi 4 firmware (v2.1.2):
   - the paged selector: Speed = one of four banks (Csound user, factory, Pure Data, SuperCollider), Pitch = a page
