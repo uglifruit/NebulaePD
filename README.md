@@ -10,14 +10,15 @@ Data. This project began as a few Pure Data patches. It now includes:
 - an **HDMI companion display**, which shows what every knob and button does as you play;
 - an illustrated manual covering all of it.
 
-![The Nebulae in a rack beside a screen showing the companion display, while veil is played](docs/img/nebulae_display.jpg)
+![The Nebulae in a rack, with a small HDMI screen above it showing the companion display for tangle](docs/img/nebulae_display.jpg)
 
-*The companion display on a small HDMI screen beside the rack, with veil playing. The title, [VHIKK X], is what veil is modelled on.*
+*The companion display on a small HDMI screen above the rack, playing tangle. The title, [BENJOLIN], is what tangle
+is modelled on. Every knob shows its function on this instrument, its value, any CV, and its alt function underneath.*
 
-![The companion display showing tangle, a Benjolin-style instrument: each knob's name, value, CV and alt function, and the five buttons](docs/img/display_tangle.png)
-
-| The knob page while playing gloop | The quick-reference card (hold Source for 2 s) |
+| Holding Source: the alt layer | The same page as a screenshot |
 |---|---|
+| ![A hand holding Source on the Nebulae while the screen shows tangle's alt functions](docs/img/nebulae_display_alt.jpg) | ![The companion display showing tangle: each knob's name, value, CV and alt function, and the five buttons](docs/img/display_tangle.png) |
+| **The knob page while playing gloop** | **The quick-reference card (hold Source for 2 s)** |
 | ![Companion display: gloop's knob page](docs/img/display_gloop.png) | ![Companion display: tangle's quick-reference card](docs/img/display_quickref_tangle.png) |
 
 ## Instruments
