@@ -8,7 +8,7 @@ For a **new instrument**, see §8. **The current status and the build queue (202
 - **Goal:** Pure Data instruments (later Csound `.instr`, maybe SuperCollider) for the owner's **Qu-Bit Nebulae V2**
   Eurorack module.
 - **Hardware:** Pi 4 revision (USB-C, 4 GB), firmware **v2.1.2**.
-- **Repo:** public GitHub `uglifruit/NebulaePD`, branch `main`. Local path `C:\Users\andyu\Documents\NebulaePD`
+- **Repo:** public GitHub `uglifruit/nebulae-unbound` (renamed from NebulaePD 2026-12-10; releases: uf2_8), branch `main`. Local path `C:\Users\andyu\Documents\NebulaePD`
   (Windows 10; Git Bash and PowerShell both available).
 - **The owner** (GitHub `uglifruit`) is also the author of the Workshop Computer **Glitch** firmware (program 57) that
   04_glitch ports. They:
