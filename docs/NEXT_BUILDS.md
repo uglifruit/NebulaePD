@@ -74,8 +74,8 @@ file brings the status up to date and gives you the build queue.
   Membrane, ReconetC!, Rhythmic Chords, AVALON, Bowed Drone, Mars Affects, Realms: from their authors' manuals) and
   sc_drift/strike/cloud. Printed builds drop the owner ODT's old SC README tail (`tools/manual_odt.py`). 93 pages.
 - **The stick, sorted 2026-11-15 (owner's picks):** every instrument built so far is on it, checked byte for byte
-  against the repo. Positions: `manifest.txt` (= `D:
-ebulae_banks.txt`) and `docs/manual/00_stick.md`. Taken off
+  against the repo. Positions: `nebulae_banks.txt` on the stick (the repo's old `manifest.txt` copy was removed
+  2026-12-10). Taken off
   (copies in `firmware/dist/stick_removed_2026-11-15/`, sources in the repo): `001_a_granular_looper_Factory_Default`
   (Qu-Bit's older release, md5 c20d4f85…; see `docs/manual/00_t1_granularlooper.md`), `bt_test`, `01_sctest`,
   `ZZ_pitchlog`, `31-simple`, and the leftovers `neb_candidate.tgz` + manifest, `list.txt`, a Windows shortcut.
@@ -340,7 +340,8 @@ sc_mosaic.
 5. **Bookkeeping:** mark the instrument built in `docs/INSTRUMENT_IDEAS.md`, then update the layout lines in
    HANDOFF.md §3, its status in §2, and this file.
 6. **Stick:** stage the stick file in `firmware/dist/stage_<name>/`, or copy it to D: if the stick is plugged in.
-   Then regenerate `manifest.txt` and tell the owner which button and page it lands on.
+   Then regenerate the stick's `nebulae_banks.txt` (`tools/stick_manifest.py D:\ --write D:\nebulae_banks.txt`)
+   and tell the owner which button and page it lands on.
 7. **Commit.** Hand over with a short hardware checklist, then wait for the report.
 
 ## 6. Don't

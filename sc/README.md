@@ -12,11 +12,14 @@ Then press a lit button. Expect about 5–10 s of silence while SuperCollider st
 | `05_sc_pattern` | Generative sequencer: lead, bell, bass, hat on Euclidean patterns in a scale | Nothing (its own tempo), or a 16th clock into Reset |
 | `06_sc_follow` | Listens to a melody and plays a harmony in its key, held or arpeggiated | A melody patched in |
 | `07_sc_mosaic` | Rebuilds the input from matching pieces of a stick file (concatenative) | Audio in, and recordings on the stick |
-| `10_sc_snap` | Polyphonic pitch quantiser: pulls every pitched partial of the input onto a scale or chord (our SpecSnap UGen; guide `docs/manual/19b_sc_snap.md`, design `docs/SC_SNAP.md`). Needs the `sc_runtime.tgz` from `firmware/dist/stage_snap/`. Tests: `python tools/sc_snap_patch_tests.py` | Audio patched in |
-| `10_sc_snapcheck` | Hardware check of our SpecSnap UGen (not an instrument): the input snapped to a scale (Window = strength, Overlap = transients bypass, Start = scale, Pitch = root), Record writes a CPU report to `snapcheck.txt` (docs/SC_SNAP.md). Needs the `sc_runtime.tgz` from `firmware/dist/stage_snapcheck/` | Audio patched in |
+| `08_sc_space` | Diffuse delays into a long reverb, with freeze, duck and shimmer (guide `docs/manual/19_sc_space.md`, design `docs/SC_SPACE.md`) | Audio patched in |
+| `09_sc_swarm` | A drone of 32 drifting oscillators that gather onto a chord (guide `docs/manual/19_sc_swarm.md`, design `docs/SC_SWARM.md`) | Nothing, it sounds at once |
+| `10_sc_snap` | Polyphonic pitch quantiser: pulls every pitched partial of the input onto a scale or chord (our SpecSnap UGen; guide `docs/manual/19b_sc_snap.md`, design `docs/SC_SNAP.md`). Needs the runtime with SpecSnap: `python tools/scbundle.py --specsnap` builds that `sc_runtime.tgz` (after `tools/specsnap_build.sh`). Tests: `python tools/sc_snap_patch_tests.py` | Audio patched in |
+| `10_sc_snapcheck` | Hardware check of our SpecSnap UGen (not an instrument): the input snapped to a scale (Window = strength, Overlap = transients bypass, Start = scale, Pitch = root), Record writes a CPU report to `snapcheck.txt` (docs/SC_SNAP.md). Needs the SpecSnap runtime, as `10_sc_snap` | Audio patched in |
 | `11_sc_radio` | A radio whose stations are your files (the stick's `radio/` folder, firmware uf2_4; or root files named `radio_*`): a dial with static between, three bands, scan, seek, a live-input station, recorded stations (guide `docs/manual/19c_sc_radio.md`, design `docs/SC_RADIO.md`) | Files in `radio/` on the stick |
 | `12_sc_series` | Per Nørgård's infinity series as a canon: up to 4 voices at 1, ½, ¼, ⅛ speed that always fit; loop, inversion, retrograde, its own voices (guide `docs/manual/19d_sc_series.md`, design `docs/SC_SERIES.md`). Tests: `python tools/sc_series_tests.py` | Nothing (its own tempo), or a clock into Reset |
 | `13_sc_west` | A west-coast voice: FM oscillator, sine wavefolder, low-pass gate struck from Reset (guide `docs/manual/19e_sc_west.md`, design `docs/SC_WEST.md`). Tests: `python tools/sc_west_tests.py` | Reset (button or gate), or Freeze to hold it open |
+| `14_display` | Utility, not an instrument: starts (or restarts) the HDMI companion display from the stick's `display/` folder; audio passes through. Firmware uf2_8 starts the display by itself, so this is only for a restart (`docs/manual/00_u_display.md`, `display/README.md`) | The `display/` folder on the stick |
 | `31-simple` | Technobear's example: a saw drone. **Loud: turn the output down first** | Nothing |
 
 Each control's CV jack adds to its knob, as on every Nebulae instrument. Pitch follows 1 V/oct, and a Pitch click
@@ -98,6 +101,18 @@ The full guide is in the manual (`docs/manual/19_sc_mosaic.md`), the design in `
 Size = grain, Density = match strictness, Start = look-back, Window = search width, Overlap = match features,
 Speed = corpus speed, Pitch = transpose; Source = the input's own past, Freeze = freeze the store. Tests:
 `python tools/sc_mosaic_tests.py`, `python tools/sc_mosaic_files_test.py`, `python tools/sc_osc_tests.py sc/07_sc_mosaic.scd`.
+
+## 08_sc_space: diffuse delays into a long reverb
+The full guide is in the manual (`docs/manual/19_sc_space.md`), the design in `docs/SC_SPACE.md`. Start = delay
+time, Size = room size, Density = diffusion, Overlap = delay feedback, Window = decay 0.3-60 s, Blend = dry/space,
+Pitch = tone, Speed = movement; Freeze = hold the space (File held = momentary), Record = duck, Source = shimmer,
+Reset = clear. Tests: `python tools/sc_space_tests.py` (NRT), `python tools/sc_osc_tests.py sc/08_sc_space.scd`.
+
+## 09_sc_swarm: a drone of drifting oscillators
+The full guide is in the manual (`docs/manual/19_sc_swarm.md`), the design in `docs/SC_SWARM.md`. Pitch = note
+(click = C2), Size = spread, Density = voices 1-32, Window = wander, Overlap = wave, Speed = breathing, Start = the
+chord the swarm gathers onto, Blend = dry/swarm; Source = gather, Reset = shake, Freeze = hold, Record = hush.
+Tests: `python tools/sc_swarm_tests.py` (NRT), `python tools/sc_osc_tests.py sc/09_sc_swarm.scd`.
 
 ## 11_sc_radio: a radio of your files
 The full guide is in the manual (`docs/manual/19c_sc_radio.md`), the design in `docs/SC_RADIO.md`. Start = dial,
