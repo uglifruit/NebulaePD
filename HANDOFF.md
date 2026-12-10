@@ -136,6 +136,8 @@ tools/shift.py  12_shift builder (ui, side loop: hilbert pair + shift/ring + ton
 tools/topokits.py 11_topokits kit layer (router, sample voices, loader) for topo.topo_patch(kits=True); tests tools/topokits_tests.py
 tools/pitchlog.py    99_pitchlog builder + analyzer (poll rate, Pitch jump response) for logs from the module
 tools/fwbuild.py     custom firmware: guards + reproducible neb_update.zip from firmware/src; --import-device
+tools/release.py     public GitHub release (Pi 4 only): pinned firmware + SC runtime + instruments + display + licences
+                     + the SC runtime's source -> firmware/dist/release/ (docs/FIRMWARE.md "Public releases")
 sc/01_sctest.scd     uf2 hardware-test SC patch (and a minimal Nebulae SC patch example)
 sc/02..04_*.scd      SC instruments: drift (pad), strike (plucked string), cloud (granular input); guide sc/README.md
 sc/05..09_*.scd      SC: pattern, follow, mosaic, space, swarm (2026-11-14); tests tools/sc_<name>_tests.py, guides docs/manual/18-19_*

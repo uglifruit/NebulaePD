@@ -143,6 +143,30 @@ cloned card; the STOCK card stays in the drawer.
 `pd_alts_at_load` can only send the defaults, which our patches already start with, so it is harmless. It stays off
 as it gains nothing.
 
+## Public releases (GitHub)
+`python tools/release.py` assembles a release in `firmware/dist/release/<version>/`.
+- **The bundle** `nebulae-unbound_<v>_Pi4-only.zip` contains:
+  - `READ_ME_FIRST.txt`;
+  - `copy_to_stick/`: the firmware, `sc_runtime.tgz`, the instruments, `display/` and Pearls;
+  - `before_installing/999_fw_backup.instr`;
+  - `stock_pi4_revert/`, `manual/` and `LICENSES/` (with `NOTICE.txt`).
+- **The SC runtime's corresponding source**, attached unchanged from upstream, plus `SC_RUNTIME_SOURCE.txt`.
+- **The release text**: `firmware/dist/release/<v>_release_notes.md`.
+
+Every binary input is pinned by sha256. The licence review (2026-12-10) found:
+- the Qu-Bit tree is MIT. It also carries `ctcsound.py` (LGPL, its own source) and a prebuilt `abl_link~`
+  (Ableton Link, GPL 2+; exact revision unknown, passed on as Qu-Bit ships it, with the source links in NOTICE);
+- SC 3.10.4 (GPL 3) and sc3-plugins 3.10.0 (GPL 2) are Technobear's own makepkg builds. The upstream source is
+  attached, and his PKGBUILDs were requested;
+- avahi is LGPL 2.1 (Debian source package attached);
+- the Bluetooth storyteller is left out, because BTstack is licensed for personal, non-commercial use only.
+
+**The stock revert in a release is `fwbuild.py --from base`, never `firmware/device_image/neb_update.zip`.** That
+zip carries this unit's calibration, settings and boot instrument.
+
+**Pi 4 only:** the firmware is built from Qu-Bit's Pi 4 tree, so every release is labelled for Pi 4 units (USB-C and
+two micro-HDMI sockets on the Pi) in its name, its READ_ME_FIRST and the release text.
+
 ## How updates work (from upstream source)
 - At boot, `/home/alarm/checkfirmware.sh` runs `Code/scripts/startup.sh`. The script is on the OS image and isn't user-updatable.
 - `startup.sh` runs `Code/scripts/update.sh`, which looks for **`neb_update.zip` in the stick's root**. Despite its name, that file is a tar.gz of `QB_Nebulae_V2/Code/...`. `update.sh` then:

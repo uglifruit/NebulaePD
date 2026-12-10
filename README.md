@@ -1,6 +1,7 @@
-# NebulaePD
+# Nebulae Unbound
 
 **More instruments, custom firmware and a companion screen for the Qu-Bit Nebulae V2.**
+(This repository used to be called NebulaePD.)
 
 The Nebulae V2 is a Eurorack module built around a Raspberry Pi that runs instruments written in Csound or Pure
 Data. This project began as a few Pure Data patches. It now includes:
@@ -87,6 +88,13 @@ repository: Durm, Plasma Membrane, ReconetC!, Rhythmic Chords, Avalon, Bowed Dro
 those from their authors.
 
 ## Getting started
+**Download:** the [Releases](https://github.com/uglifruit/nebulae-unbound/releases) page has everything in one zip:
+- the firmware (**Raspberry Pi 4 units only**);
+- the SuperCollider runtime, the instruments and the display;
+- the manual, a backup instrument and Qu-Bit's stock firmware to go back.
+
+Read its `READ_ME_FIRST.txt` before installing.
+
 Copy instrument files to the root of the Nebulae's USB stick, then choose them in the instrument selector.
 [`docs/DEPLOY.md`](docs/DEPLOY.md) has the steps for stock and custom firmware.
 - **Pure Data and Csound** instruments run on Qu-Bit's stock firmware v2.1.2.
@@ -112,7 +120,10 @@ author's module since 9 December 2026. It adds:
 - The firmware is built from the module's own Pi 4 firmware tree (`firmware/base`), not from GitHub's v2.1.2.
   Qu-Bit's Pi 4 units carry changes that GitHub's tree lacks.
 - It has been run on one unit only: a Pi 4 Nebulae V2.
-- There is no prebuilt download. You build it with `tools/fwbuild.py`.
+- **Pi 4 units only.** Look at the Pi on the back of the module: a Pi 4 has a USB-C power socket and two micro-HDMI
+  sockets. A Pi 3 has micro-USB power and one full-size HDMI socket, and must not install it.
+- Download it from [Releases](https://github.com/uglifruit/nebulae-unbound/releases), or build it with
+  `tools/fwbuild.py` (`tools/release.py` assembles a release).
 - Stock firmware is always one update away.
 
 [`docs/FIRMWARE.md`](docs/FIRMWARE.md) covers the backup, the install, the revert and the full history.
@@ -202,6 +213,13 @@ This is an ongoing personal project. Read the backup and revert instructions bef
 - Pearls: [`pearls/LICENSE.txt`](pearls/LICENSE.txt);
 - PFFFT: [`sc/ugens/specsnap/vendor/pffft/LICENSE.txt`](sc/ugens/specsnap/vendor/pffft/LICENSE.txt);
 - the DejaVu fonts: [`display/fonts/LICENSE.txt`](display/fonts/LICENSE.txt).
+
+The release download also contains the SuperCollider runtime, which is GPL software:
+- SuperCollider 3.10.4: GPL 3;
+- sc3-plugins 3.10.0: GPL 2;
+- avahi: LGPL 2.1.
+
+Its corresponding source is attached to each release, and the bundle's `LICENSES/NOTICE.txt` lists every part.
 
 This is an independent project, not affiliated with or endorsed by Qu-Bit Electronix. Module and instrument names
 belong to their makers and are used only to say what inspired an instrument.
