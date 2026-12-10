@@ -9,11 +9,11 @@ Data. This project began as a few Pure Data patches. It now includes:
 - an **HDMI companion display**, which shows what every knob and button does as you play;
 - an illustrated manual covering all of it.
 
-![The companion display showing tangle, a Benjolin-style instrument: each knob's name, value, CV and alt function, and the five buttons](docs/img/display_tangle.png)
+![The Nebulae in a rack beside a screen showing the companion display, while veil is played](docs/img/nebulae_display.jpg)
 
-<!-- Photo of the module running the display: save it as docs/img/nebulae_display.jpg and uncomment this line.
-![The Nebulae and its companion display](docs/img/nebulae_display.jpg)
--->
+*The companion display on a small HDMI screen beside the rack, with veil playing. The title, [VHIKK X], is what veil is modelled on.*
+
+![The companion display showing tangle, a Benjolin-style instrument: each knob's name, value, CV and alt function, and the five buttons](docs/img/display_tangle.png)
 
 | The knob page while playing gloop | The quick-reference card (hold Source for 2 s) |
 |---|---|
