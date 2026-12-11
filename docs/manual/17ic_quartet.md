@@ -43,7 +43,24 @@ ladder filter, sent through a delay whose feedback goes past 100 %, and bitten b
 | **Reset** (button or gate) | Touch voice 2 | on while touched |
 | **Freeze** (button or gate) | Touch voice 3 | on while touched |
 | **Source** (button or gate) | Voice 4 drones | on = droning |
-| **File** | The program (eleven go round): unison detune, sub-oscillators, chord, waveshaper, saturation, bitmangler, sample-rate reduction, noise, DJ filter, dual wave, hard sync | — |
+| **File** | The program: a press steps on to the next (eleven go round, see below); **hold 1 s** = back to the first (unison) | — |
+
+## The programs (File) and what Density does in each
+Size (the wave) and Start (the tuning) work the same in every program. Density is the program's amount:
+
+| # | Program | Density, anticlockwise → clockwise |
+|---|---|---|
+| 1 | Unison (at load) | two detuned copies, in tune → ±30 cents apart |
+| 2 | Sub-oscillators | sine subs an octave and two octaves down: none → full |
+| 3 | Chord | seven zones: the note alone, octaves, fifth + octave, major, minor, sus4, seventh |
+| 4 | Waveshaper | folding: gentle → heavy |
+| 5 | Saturation | drive: clean → square-ish |
+| 6 | Bitmangler | bit depth: 12 bits → 1.5 bits |
+| 7 | Sample-rate reduction | none → harsh (slow at first, fast towards the end) |
+| 8 | Noise | the wave → mostly noise tuned round the note |
+| 9 | DJ filter | low-pass closing anticlockwise of noon (nearly silent at the end), **open at noon**, high-pass opening clockwise |
+| 10 | Dual wave | a second wave mixed in, one step further along the table → six steps further |
+| 11 | Hard sync | sync ratio 1 → 8: brighter, vocal sweeps as you turn |
 
 ## Alt layer (hold Source)
 | Control | Does | Default |
@@ -62,7 +79,8 @@ Your input joins after the delay, into the bite.
 ## Quick start
 1. Load `quartet` and press **Source**: voice 4 drones.
 2. Hold **Record**, **Reset** or **Freeze** to bring in voices 1–3 (or patch gates into them).
-3. Turn **Size** through the waves, press **File** for a program and turn **Density** for its amount.
+3. Turn **Size** through the waves, press **File** for a program and turn **Density** for its amount (hold
+   **File** for a second to get back to the first program).
 4. **Overlap** past noon for runaway echoes; **Blend** to bite; **Speed** past a click for the LFO.
 
 ## Notes

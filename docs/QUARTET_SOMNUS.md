@@ -62,6 +62,11 @@ alone sounds bad too ("gritty fizz, weak and quiet"), Blend well up.
   ran at ~0.001 Hz. The old "every program differs" check passed on the silence; now every program must sound and
   hard sync must sit on the voice's harmonics.
 
+- **Owner's request, same day:** eleven programs are a lot to count, so **holding File 1 s goes back to program 1**
+  (unison). A press still steps on at once (the hold acts after it); the instrument selector is on the Speed click,
+  so a File hold is free in Csound mode. The guide now has a table of what Density does in each program. Test
+  `quartet_sim.py hold`.
+
 ## Hardware questions
 - quartet (2026-12-11 revoice): is the level right beside the other instruments? Does Blend still bite enough at the
   top? Is the clean sub-bass split (80 Hz) audible as body, or missed?

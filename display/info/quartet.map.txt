@@ -20,7 +20,7 @@ blend = BITE | Bite: drive that grows over the whole turn, a fold joining past 2
 record = VOICE 1 | Touch voice 1: it sounds while held or while a gate is high
 record.note = hold
 record.led = on while touched
-file = PROGRAM | The program (eleven go round): unison detune, sub-oscillators, chord, waveshaper, saturation, bitmangler, sample-rate reduction, noise, DJ filter, dual wave, hard sync
+file = PROGRAM | The program: a press steps on to the next (eleven go round, see below); hold 1 s = back to the first (unison)
 source = VOICE 4 | Voice 4 drones
 source.note = drone
 source.led = on = droning

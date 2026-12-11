@@ -10,6 +10,7 @@
   chromatic alt Start past noon rounds the tuning to semitones
   wave      Size: sine -> saw (harmonics up)
   programs  File: each of the eleven programs changes the sound; sub-oscillators add f/2, chord adds notes
+  hold      File held 1 s: back to the first program
   filter    Window: darker anticlockwise
   delay     Overlap past noon: the delay runs on after the touch ends; at 0 it stops
   bite      Blend: harmonics from the bite
@@ -171,6 +172,20 @@ def sc_programs():
     check("hard sync keeps the voice's pitch (> 90 % of the energy on C2's harmonics)", share > 0.9, "%.1f %%" % (100 * share))
 
 
+def sc_hold():
+    print("hold")
+    # presses at 2, 3, 4 (-> waveshaper), held 5.0-6.5 (-> dual... then unison at 6.0), a press at 7.5 -> subs
+    auto = ("gksource = 1\ngkdensity = 0.7\ngkloopsize = 0.3\ngkfilestate = ((kt > 2 && kt < 2.05) || "
+            "(kt > 3 && kt < 3.05) || (kt > 4 && kt < 4.05) || (kt > 5 && kt < 6.5) || (kt > 7.5 && kt < 7.55) ? 1 : 0)\n")
+    (x, _) = run("hold", 9, auto)
+    a = near_peak(x, 6.7, 7.4, C2 / 2, tol=0.01)[1]
+    b = near_peak(x, 8.0, 8.9, C2 / 2, tol=0.01)[1]
+    c = near_peak(x, 4.3, 4.9, C2 / 2, tol=0.01)[1]
+    check("File held 1 s: back to the first program (the next press = sub-oscillators: f/2 up > 12 dB)", b - a > 12,
+          "%+.1f dB" % (b - a))
+    check("short presses still step on (no subs after three presses)", c < b - 12, "%+.1f dB" % (c - b))
+
+
 def sc_filter():
     print("filter")
     (x, _) = run("filt", 7, "gksource = 1\ngkloopsize = 0.3\n" + steps("gkwindow", (0, 1), (4, 0.4)))
@@ -309,7 +324,7 @@ def sc_m609():
 
 def main():
     make_inputs()
-    want = sys.argv[1:] or ["drone", "touch", "envelope", "chromatic", "wave", "programs", "filter", "delay", "bite",
+    want = sys.argv[1:] or ["drone", "touch", "envelope", "chromatic", "wave", "programs", "hold", "filter", "delay", "bite",
                             "voicing", "lfo", "input", "reverb", "sweep"]
     for w in want:
         globals()["sc_" + w]()

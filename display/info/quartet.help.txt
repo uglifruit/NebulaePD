@@ -53,9 +53,37 @@ Controls
 - Reset (button or gate): Touch voice 2; LED: on while touched
 - Freeze (button or gate): Touch voice 3; LED: on while touched
 - Source (button or gate): Voice 4 drones; LED: on = droning
-- File: The program (eleven go round): unison detune, sub-oscillators,
-    chord, waveshaper, saturation, bitmangler, sample-rate reduction, noise,
-    DJ filter, dual wave, hard sync
+- File: The program: a press steps on to the next (eleven go round, see
+    below); hold 1 s = back to the first (unison)
+
+The programs (File) and what Density does in each
+-------------------------------------------------
+
+Size (the wave) and Start (the tuning) work the same in every program.
+Density is the program's amount:
+
+- 1: Unison (at load); Density, anticlockwise → clockwise: two detuned
+    copies, in tune → ±30 cents apart
+- 2: Sub-oscillators; Density, anticlockwise → clockwise: sine subs an
+    octave and two octaves down: none → full
+- 3: Chord; Density, anticlockwise → clockwise: seven zones: the note alone,
+    octaves, fifth + octave, major, minor, sus4, seventh
+- 4: Waveshaper; Density, anticlockwise → clockwise: folding: gentle → heavy
+- 5: Saturation; Density, anticlockwise → clockwise: drive: clean →
+    square-ish
+- 6: Bitmangler; Density, anticlockwise → clockwise: bit depth: 12 bits →
+    1.5 bits
+- 7: Sample-rate reduction; Density, anticlockwise → clockwise: none → harsh
+    (slow at first, fast towards the end)
+- 8: Noise; Density, anticlockwise → clockwise: the wave → mostly noise
+    tuned round the note
+- 9: DJ filter; Density, anticlockwise → clockwise: low-pass closing
+    anticlockwise of noon (nearly silent at the end), open at noon,
+    high-pass opening clockwise
+- 10: Dual wave; Density, anticlockwise → clockwise: a second wave mixed in,
+    one step further along the table → six steps further
+- 11: Hard sync; Density, anticlockwise → clockwise: sync ratio 1 → 8:
+    brighter, vocal sweeps as you turn
 
 Alt layer (hold Source)
 -----------------------
@@ -79,7 +107,7 @@ Quick start
 2. Hold Record, Reset or Freeze to bring in voices 1–3 (or patch gates into
    them).
 3. Turn Size through the waves, press File for a program and turn Density
-   for its amount.
+   for its amount (hold File for a second to get back to the first program).
 4. Overlap past noon for runaway echoes; Blend to bite; Speed past a click
    for the LFO.
 

@@ -43,7 +43,7 @@ nebconfigend
 ; Freeze   touch voice 3 (momentary)
 ; Source   voice 4 droning (latching, LED on)
 ; File     the program: unison, sub-oscillators, chord, waveshaper, saturation, bitmangler, sample-rate reduction,
-;          noise, DJ filter, dual wave, hard sync (eleven go round)
+;          noise, DJ filter, dual wave, hard sync (eleven go round); hold File 1 s = back to unison
 ; alt (hold Source): Start = chromatic past noon, Size = delay mix, Density = envelope (attack/release), Overlap =
 ;   delay time, Pitch = resonance, Window = reverb size, Blend = reverb amount, Speed = input gain (Nebulae's own)
 ; Your input joins after the delay, into the distortion.
@@ -78,9 +78,18 @@ endin
 
 instr 10
 ; ---- the program (File), the wavetable morph (Size)
+; a press steps on at once; held for 1 s, back to the first program (unison)
 kfl trigger gkfilestate, 0.5, 0
+kfh init 0
 if kfl == 1 then
     gkProg = (gkProg + 1) % 11
+    kfh = 0
+endif
+if gkfilestate > 0.5 then
+    kfh = kfh + ksmps / sr
+    if kfh >= 1 && kfh - ksmps / sr < 1 then
+        gkProg = 0
+    endif
 endif
 gkWv = min(max(gkloopsize, 0), 1) * 6.999
 ftmorf gkWv, giWaves, giMorph
