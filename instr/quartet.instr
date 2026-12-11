@@ -115,10 +115,9 @@ km = min(max(gkdensity, 0), 1)
 kp = gkProg
 af interp kf
 ; the main oscillator (the morphing wavetable); hard sync swaps it for a synced copy
-if kp == 10 then
-    aph, async syncphasor kf / sr, a(0)
-    amast, asy2 syncphasor kf / sr, a(0)
-    aslv, asy3 syncphasor kf * (1 + km * 7) / sr, asy2
+if kp == 10 then                                ; (syncphasor takes Hz)
+    amast, asy2 syncphasor kf, a(0)
+    aslv, asy3 syncphasor kf * (1 + km * 7), asy2
     ao tablei aslv, giMorph, 1, 0, 1
 else
     ao poscil 1, af, giMorph
@@ -177,7 +176,7 @@ endin
 instr 30
 ; ---- saturated mix -> ladder filter (LFO on Speed) -> delay -> + your input -> bite -> reverb
 ain, ainr inch 1, 2
-amix = tanh(gaMix * 1.6) / 1.2
+amix = tanh(gaMix * 1.1)
 gaMix = 0
 ; the LFO (Speed): none between the clicks; clockwise a sine, anticlockwise sample & hold; +-2 octaves at the ends
 kd = (gkspeed - 0.5) / 0.375
@@ -201,19 +200,39 @@ atap deltapi adt
 delayw af + tanh(atap * kfb)
 kmx = gkloopsize_alt
 ad = af * (1 - kmx) + atap * kmx
-; your input joins here, then the bite: drive + fold, tamed by a low-pass that closes as it bites harder
+; your input joins here, then the bite: the sub-bass under 80 Hz stays clean; above it, drive (x1 .. x16) and, past
+; Blend 0.6, a fold, through a low-pass that closes as it bites (12 kHz .. 2.5 kHz, 4-pole), held at the clean
+; level (balance) so Blend changes the colour, not the loudness
 ad = ad + (ain + ainr) * 0.5
-kbt = gkblend * gkblend
-kdrv = 1 + kbt * 30
-ab = tanh(ad * kdrv)
-ab = ab * (1 - kbt * 0.6) + sin(ab * 3.14159 * (1 + kbt * 2)) * kbt * 0.6
-kchk = 18000 * pow(0.15, kbt)
+kb = min(max(gkblend, 0), 1)
+kbt = kb * kb
+kdrv = 1 + kbt * 15
+alo butlp ad, 80
+ahi = ad - alo
+ab = tanh(ahi * kdrv)
+kfo = (kb > 0.6 ? (kb - 0.6) * 1.25 : 0) * 0.5
+ab = ab * (1 - kfo) + sin(ab * 3.3) * kfo
+kchk = 12000 * pow(0.21, kb)
 ab butlp ab, kchk
-ab = ad * (1 - min(1, kbt * 8)) + ab * min(1, kbt * 8) * 0.8
+ab butlp ab, kchk
+ab balance ab, ahi * (1 + kb * 0.4)
+kwet = min(1, kb * 5)
+ab = ad * (1 - kwet) + (alo + ab) * kwet
 ab dcblock ab, 0.9995
 ; the stereo reverb after (alt Blend = amount, alt Window = size)
 krv = gkblend_alt * gkblend_alt
 krfb = 0.7 + 0.28 * gkwindow_alt
 arL, arR reverbsc ab, ab, krfb, 9000
-outs tanh(ab + arL * krv), tanh(ab + arR * krv)
+aoL = (ab + arL * krv) * 2
+aoR = (ab + arR * krv) * 2
+; a slow peak limiter (no clipping of chords): 1 ms attack per control period, 0.4 s release, ceiling 0.85; the
+; tanh only catches what gets past it
+kpL max_k aoL, 1, 1
+kpR max_k aoR, 1, 1
+kpk = max(kpL, kpR)
+klm init 0
+klm = (kpk > klm ? kpk : klm * exp(-ksmps / (sr * 0.4)))
+kg = (klm > 0.85 ? 0.85 / klm : 1)
+ag interp kg
+outs tanh(aoL * ag), tanh(aoR * ag)
 endin

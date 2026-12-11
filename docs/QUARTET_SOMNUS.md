@@ -17,7 +17,7 @@ Guides `docs/manual/17ic_quartet.md`, `17id_somnus.md`; tests `tools/quartet_sim
 | 3 | **Tuning:** voice *n* at *n* × Start × 12 semitones, unquantised; alt Start past noon rounds to semitones | Per-voice tuning |
 | 4 | **The 11 programs** (File; Density = amount): unison (±30 cents), subs (−1, −2 octaves), chord (7 shapes), fold, saturation, bit depth (12 → 1.5 bits), sample rate (`fold` ×1–81), tuned noise, DJ filter (LP below noon, HP above), dual wave (a second table further along), hard sync (`syncphasor`, ratio 1–8) | Elmyra's exact programs (described, not specified) |
 | 5 | **The chain:** saturated mix (`tanh` ×1.6) → `zdf_ladder` (Window; alt Pitch = resonance) → delay (alt Overlap = time 10 ms–1.6 s, Overlap = feedback to ×2.2 held by `tanh`, alt Size = mix) → + your input → bite → reverb | Filter after the delay (an Elmyra option) |
-| 6 | **Bite (Blend):** `tanh` drive ×1–31 plus a sine fold, through a low-pass that closes (18 kHz → 2.7 kHz) as it bites: our stand-in for the analogue OUCH (BITE/CHOKE) | CHOKE on its own knob (no knob left) |
+| 6 | **Bite (Blend):** `tanh` drive ×1–16 over the whole turn, a half-depth sine fold past 0.6, through a 4-pole low-pass that closes (12 kHz → 2.5 kHz) as it bites, held at the clean level by `balance`; the sub-bass under 80 Hz (a complementary split) stays clean: our stand-in for the analogue OUCH (BITE/CHOKE). Revoiced 2026-12-11, see below | CHOKE on its own knob (no knob left) |
 | 7 | **LFO (Speed):** sine clockwise, sample & hold anticlockwise, ±2 octaves on the cutoff at the ends | Two LFOs |
 
 ## somnus decisions for review
@@ -40,6 +40,30 @@ Guides `docs/manual/17ic_quartet.md`, `17id_somnus.md`; tests `tools/quartet_sim
 - Found on the way: `poscil` can't change table while playing (`tablekt` for the dual wave); an exponential glide
   never quite arrives (it left the undo a few samples out in a noise-filled loop, so the glide now snaps).
 
+## quartet on hardware, 2026-12-11: revoiced
+The owner: voices 1–3 on the buttons sound "glitchy, crackly and thin", whatever the program. Asked more: the drone
+alone sounds bad too ("gritty fizz, weak and quiet"), Blend well up.
+- **Not the buttons:** the firmware's momentary mode holds 1 while a button is down (`digitaldata.py`), as plates
+  relies on, and a 6.09.1 render of the touch sequence matches 6.18 sample for sample in its levels.
+- **The cause, measured at the config's defaults** (`tools/quartet_sim.py voicing`):
+  - quiet when clean: the drone at −19 dBFS rms;
+  - the bite was fully wet by Blend ≈ 0.35, with drive ×31 and no level matching: Blend 0.2 → 0.4 jumped +9 dB, so
+    turning it up was the only way to get level, and that brought the fizz;
+  - once bitten, the touched voices added ~1 dB over the drone (or less) and only grit: clipping a microtonal
+    chord made a third of the energy inharmonic (off-harmonic share −5 to −9 dB).
+- **Revoiced:**
+  - mix saturation `tanh(×1.6)/1.2` → `tanh(×1.1)`;
+  - the bite as in decision 6;
+  - ×2 makeup at the output, then a peak limiter (`max_k`, 0.4 s release, ceiling 0.85) before the `tanh` safety.
+- **Now:** the drone at −14.6 dBFS, within 3.3 dB over all of Blend; the four voices +4.4 dB over the drone at any
+  Blend; the chord's off-harmonic share −18 / −13 / −7 dB at Blend 0 / 0.4 / 1. The bite still adds the 3rd harmonic
+  > 15 dB to a C2 sine. CPU unchanged.
+- **Also fixed: hard sync (program 11) was silent.** `syncphasor` takes Hz and was given `kf / sr`, so the master
+  ran at ~0.001 Hz. The old "every program differs" check passed on the silence; now every program must sound and
+  hard sync must sit on the voice's harmonics.
+
 ## Hardware questions
+- quartet (2026-12-11 revoice): is the level right beside the other instruments? Does Blend still bite enough at the
+  top? Is the clean sub-bass split (80 Hz) audible as body, or missed?
 - quartet: do the touch envelopes feel right? Which programs earn their place?
 - somnus: is 5 s enough of a loop? Is the randomiser's range right?

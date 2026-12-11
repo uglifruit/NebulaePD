@@ -13,6 +13,7 @@
   filter    Window: darker anticlockwise
   delay     Overlap past noon: the delay runs on after the touch ends; at 0 it stops
   bite      Blend: harmonics from the bite
+  voicing   at the config defaults: level, Blend level-matched, voices add, chord not drowned in fizz
   lfo       Speed: steady between the clicks, the cutoff moving past them
   input     your input comes through (after the delay)
   reverb    alt Blend: a stereo reverb
@@ -159,6 +160,15 @@ def sc_programs():
           " ".join("%.2f" % d for d in dist))
     sub = near_peak(x, 2.5, 3.2, C2 / 2, tol=0.01)[1] - near_peak(x, 1.5, 2.2, C2 / 2, tol=0.01)[1]
     check("sub-oscillators: an octave down appears (> 12 dB)", sub > 12, "%+.1f dB" % sub)
+    # every program sounds at a level near unison's (hard sync was silent: syncphasor was given kf / sr, not Hz)
+    lv = [rms(x, 1.3 + k + 0.2, 1.3 + k + 0.9) for k in range(11)]
+    check("every program sounds (rms within 12 dB of unison's)", min(lv) > lv[0] / 4,
+          " ".join("%.3f" % v for v in lv))
+    f, p = psd(x, 11.5, 12.2, n=32768)
+    m = (f > 30) & (f < 8000)
+    hk = np.abs(f / C2 - np.round(f / C2)) * C2 < 4
+    share = float(np.sum(p[m & hk]) / np.sum(p[m]))
+    check("hard sync keeps the voice's pitch (> 90 % of the energy on C2's harmonics)", share > 0.9, "%.1f %%" % (100 * share))
 
 
 def sc_filter():
@@ -184,6 +194,42 @@ def sc_bite():
     a = near_peak(x, 1.5, 3.9, 3 * C2, tol=0.01)[1] - near_peak(x, 1.5, 3.9, C2, tol=0.01)[1]
     b = near_peak(x, 4.5, 6.9, 3 * C2, tol=0.01)[1] - near_peak(x, 4.5, 6.9, C2, tol=0.01)[1]
     check("Blend: the bite adds harmonics (3rd > 15 dB up, from the saturated mix)", b - a > 15, "%+.1f -> %+.1f dB" % (a, b))
+
+
+def fizz(x, t0, t1, voices):
+    """Share of the energy (30 Hz - 12 kHz) off every voice's harmonics, dB: intermodulation and aliasing."""
+    s = seg(x, t0, t1)
+    n = 65536
+    w = np.hanning(n)
+    p = np.mean([np.abs(np.fft.rfft(s[i:i + n] * w)) ** 2 for i in range(0, len(s) - n, n // 2)], 0)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    m = (f > 30) & (f < 12000)
+    on = np.zeros_like(f, bool)
+    for v in voices:
+        on |= np.abs(f / v - np.round(f / v)) * v < 3
+    return float(10 * np.log10(np.sum(p[m & ~on]) / np.sum(p[m]) + 1e-12))
+
+
+def sc_voicing():
+    # hardware 2026-12-11: "gritty fizz, weak and quiet" with Blend well up. Then: clean -19 dBFS, Blend 0.2 -> 0.4
+    # jumped +9 dB, the four voices added ~1 dB over the drone, and the chord was a third inharmonic junk.
+    print("voicing (the config's own defaults, a saw-ish wave, MOD 0)")
+    alts = "start_alt=0 size_alt=0.35 density_alt=0.25 window_alt=0.6 overlap_alt=0.4 blend_alt=0.15 pitch_alt=0.2"
+    lv, lv4, fz = {}, {}, {}
+    for b in (0.0, 0.4, 1.0):
+        base = ("gkspeed = 0.5\ngkpitch = 0.6\ngkloopstart = 0.3\ngkloopsize = 0.3\ngkdensity = 0\ngkwindow = 0.75\n"
+                "gkoverlap = 0.3\ngkblend = %g\ngksource = 1\n" % b)
+        (x, _) = run("voi_d%g" % b, 6, base, alts=alts)
+        (y, _) = run("voi_a%g" % b, 6, base + "gkrecord = 1\ngkreset = 1\ngkfreeze = 1\n", alts=alts)
+        lv[b], lv4[b] = db(rms(x, 2, 5.9)), db(rms(y, 2, 5.9))
+        fz[b] = fizz(y, 2, 5.9, [C2 * 2 ** (v * 0.3) for v in range(4)])
+    check("level: the drone at the defaults above -16 dBFS rms", lv[0.0] > -16, "%.1f dBFS" % lv[0.0])
+    check("Blend changes the colour, not the loudness (the drone within 4 dB, Blend 0 / 0.4 / 1)",
+          max(lv.values()) - min(lv.values()) < 4, " ".join("%.1f" % lv[b] for b in sorted(lv)))
+    check("the voices add: all four > 3 dB over the drone alone (Blend 0 / 0.4 / 1)",
+          all(lv4[b] - lv[b] > 3 for b in lv), " ".join("%+.1f" % (lv4[b] - lv[b]) for b in sorted(lv)))
+    check("the chord stays clear: off-harmonic energy under -12 dB at Blend 0.4 (was -9), under -5 dB at full",
+          fz[0.4] < -12 and fz[1.0] < -5, " ".join("%.1f" % fz[b] for b in sorted(fz)))
 
 
 def sc_lfo():
@@ -264,7 +310,7 @@ def sc_m609():
 def main():
     make_inputs()
     want = sys.argv[1:] or ["drone", "touch", "envelope", "chromatic", "wave", "programs", "filter", "delay", "bite",
-                            "lfo", "input", "reverb", "sweep"]
+                            "voicing", "lfo", "input", "reverb", "sweep"]
     for w in want:
         globals()["sc_" + w]()
     print("\n%d/%d passed" % (sum(RESULTS), len(RESULTS)))

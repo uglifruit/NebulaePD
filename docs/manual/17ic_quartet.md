@@ -35,7 +35,7 @@ ladder filter, sent through a delay whose feedback goes past 100 %, and bitten b
 | **Window** | Cutoff of the ladder low-pass (alt Pitch = resonance) |
 | **Overlap** | Delay feedback: 100 % at noon, more beyond (it runs away, held by a soft limiter) |
 | **Speed** | LFO on the cutoff. Between the clicks: none. Clockwise a sine, anticlockwise sample & hold, faster towards the ends |
-| **Blend** | Bite: distortion and waveshaping, with a filter that closes as it bites harder (fully anticlockwise = clean) |
+| **Blend** | Bite: drive that grows over the whole turn, a fold joining past 2 o'clock, and a filter that closes as it bites harder. The loudness stays put and the deep bass stays clean (fully anticlockwise = clean) |
 
 | Button / jack | Does | LED |
 |---|---|---|
@@ -67,4 +67,5 @@ Your input joins after the delay, into the bite.
 
 ## Notes
 - The mix is saturated before the filter, as on the original, so even sine voices carry a little grit.
+- A limiter at the output keeps chords and a runaway delay in range without clipping them.
 - CPU, measured offline: about half the factory granular looper, reverb included (less with all four voices on).

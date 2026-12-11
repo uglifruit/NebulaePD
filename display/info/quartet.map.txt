@@ -16,7 +16,7 @@ size = WAVE | Wave: the position in the wavetable (sine → triangle → saw →
 density = MOD | Mod: the amount of the program on File
 overlap = FEEDBACK | Delay feedback: 100 % at noon, more beyond (it runs away, held by a soft limiter)
 window = CUTOFF | Cutoff of the ladder low-pass (alt Pitch = resonance)
-blend = BITE | Bite: distortion and waveshaping, with a filter that closes as it bites harder (fully anticlockwise = clean)
+blend = BITE | Bite: drive that grows over the whole turn, a fold joining past 2 o'clock, and a filter that closes as it bites harder. The loudness stays put and the deep bass stays clean (fully anticlockwise = clean)
 record = VOICE 1 | Touch voice 1: it sounds while held or while a gate is high
 record.note = hold
 record.led = on while touched
