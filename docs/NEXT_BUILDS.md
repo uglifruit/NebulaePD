@@ -145,6 +145,15 @@ file brings the status up to date and gives you the build queue.
   - Found on the way: the stock firmware's EOL jack follows `gkeol` as a level (docs/INSTR.md); instr 1 starts at
     1 s in the module's score, so test button presses must come after it; the automation instrument can `fout`
     the pre-DC-blocker globals and `fprintks` the gate for exact checks.
+- **2026-12-11: expanse** (Csound, `instr/expanse.instr`, docs/EXPANSE.md): the owner asked for a reverb close to the
+  Make Noise Erbe-Verb and left the engine and knobs to Claude (plan approved, no walk-through). Tests
+  `tools/expanse_sim.py` 28/28 + 6.09 (CPU 0.7x). Stick `026_expanse` (Csound user, after tangle; Pearls moves one
+  place on). Awaiting hardware.
+  - Found on the way: interleaved `delayr`/`delayw` pairs are matched in order, so a whole network can be read
+    before it's written (no block lag, exact in 6.18 and 6.09). `portk`'s start value is ignored in 6.09, and `i()`
+    of a k-rate expression is 0 at init, so glides start from zero after a load (expanse writes its own). i-rate
+    `min`/`max` don't compile in 6.09. `tanh` as an in-loop limiter loses energy every pass; `clip` method 0 is
+    linear below its knee. `deltapx` (sinc) gains slightly over 1 in places: never in a lossless loop.
 - **The shortlist** is in `docs/INSTRUMENT_IDEAS.md`. The owner picked it on 2026-11-13, and its catalogue
   explains why each idea fits its engine. **Platform work (BLE-MIDI, the time machine, gate out) is off the
   table for now.**

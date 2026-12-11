@@ -81,6 +81,18 @@ Pulse output: write `gkeol` (cleared by Python each control cycle).
     into the guard point, which an interpolating oscillator (`poscil3`, `oscili`) reads at the wrap. A table
     rewritten in mode 1 keeps a guard of 0: a click once per cycle (scan, fixed 2026-11-17; checked in 6.18 and
     6.09). `table`/`tablew` in limit mode also clamp index `size` to `size - 1`: read the guard with `tab`.
+  - **`portk`'s third argument (the start value) is ignored in 6.09**, and `i(kx)` of a k-rate expression is 0
+    at init in both versions (the expression hasn't run yet). So `kx portk kx, h, i(kx)` glides up from 0 after a
+    load. Seed a hand-written one-pole from i-rate copies of the knobs (`i(gkloopsize)` works); see `$GLIDE` in
+    `instr/expanse.instr` (found 2026-12-11).
+  - **i-rate `min()` / `max()` don't compile in 6.09** ("Unable to find opcode entry for '='"). Use conditionals.
+  - **Interleaved `delayr`/`delayw` pairs are matched in order** (first `delayr` ↔ first `delayw`), and a `deltap*`
+    belongs to the `delayr` before it. So a whole delay network can be read, mixed and then written with no
+    one-block lag, provided every tap is at least ksmps (+2 for `deltap3`). Verified to the sample in 6.18 and
+    6.09 (`tools/expanse_sim.py loop`, `m609`).
+  - In a lossless feedback loop: `tanh` costs ~1 % energy per pass even at moderate levels (use `clip` method 0,
+    which is linear below its knee). `deltapx` (windowed sinc) has slightly more than unity gain in places, so
+    one band takes over; `deltap3` only loses (at the top).
   - `run_csound609.js`: `CS609_MEM=512` for big tables, `CS609_FILES=a.wav,…` to load audio files; there is no live
     input, and `printks` prints only once in that build.
 

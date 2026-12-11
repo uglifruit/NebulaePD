@@ -74,6 +74,7 @@ INSTRUMENTS = [
     ("horizon", "Csound", "user", M + "17ig_horizon.md", ""),
     ("prism", "Csound", "user", M + "17ih_prism.md", ""),
     ("tangle", "Csound", "user", M + "17ii_tangle.md", ""),
+    ("expanse", "Csound", "user", M + "17ij_expanse.md", ""),
     ("pearls", "Csound", "user", M + "17j_pearls.md", ""),
     ("bt_storyteller", "Csound", "user", "docs/STORYTELLER.md", "storyteller"),
     ("avalon", "Csound", "user", M + "17l_avalon.md", ""),

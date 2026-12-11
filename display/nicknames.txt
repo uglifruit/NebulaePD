@@ -15,6 +15,7 @@ quartet = ELMYRA 2              # Neutral Labs Elmyra 2
 somnus = ONEIROI                # Befaco Oneiroi
 avalanche = TABOR               # Jolin Lab Tabor
 lattice = PLEXIPHON             # Make Noise Soundhack Plexiphon
+expanse = ERBE-VERB             # Make Noise Erbe-Verb
 horizon = DARK MATTER           # Bastl / Casper Electronics Dark Matter
 prism = SMR                     # 4ms Spectral Multiband Resonator
 radiate = QPAS                  # Make Noise QPAS

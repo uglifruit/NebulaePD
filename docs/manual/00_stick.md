@@ -80,6 +80,7 @@ higher, **Freeze** = much higher. All four flash once when it picks up.
 | **horizon** | Csound | A feedback loop you play into: drive, boost, scream (after the Bastl Dark Matter) |
 | **prism** | Csound | Six resonant filters on a scale, rotating (after the 4ms Spectral Multiband Resonator) |
 | **tangle** | Csound | Two oscillators tangled through a shift register: chaos, patterns, a gate out (after the Benjolin) |
+| **expanse** | Csound | A reverb from a coffin to the heavens: decay past infinity, chorus to shimmer, reverse, clock sync (after the Make Noise Erbe-Verb) |
 | **Pearls** | Csound | Mutable Instruments Beads, ported |
 | **bt_storyteller** | Csound | The granular looper, narrating to your PC over Bluetooth (parked in `parked/` to make room for tangle) |
 | **AVALON** | Csound | Ian Hoogeboom's wavetable morph oscillator (after the Synthesis Technology E350 / E352) |

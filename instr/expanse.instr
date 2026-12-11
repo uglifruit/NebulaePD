@@ -1,0 +1,324 @@
+nebconfigbegin
+ksmps,32
+-B,2048
+-b,512
+sr,48000
+freeze,momentary,rising
+reset,triggered,rising
+source,latching,falling
+file,incremental,falling
+record,latching,rising
+speed,0.5
+pitch,0.6
+start,0.3
+size,0.55
+density,0.55
+window,0.45
+overlap,0.5
+blend,0.4
+start_alt,0.75
+size_alt,0.5
+density_alt,0.5
+window_alt,0
+overlap_alt,0.58
+blend_alt,0.6
+nebconfigend
+
+; expanse.instr - a stereo reverb whose space runs from a coffin to the heavens, with modulation that goes from
+; chorus to random room-shifting to shimmer, reverse, and decay past infinity (in the spirit of a continuously
+; controlled stereo reverb designed with Tom Erbe). NebulaePD, 2026-12-11. Engine and panel chosen by Claude at the
+; owner's request; the decisions and their alternatives are in docs/EXPANSE.md. MIT.
+;
+; Size     SIZE: the space, coffin (1.5 ms lines) .. room (noon) .. heaven (1.2 s lines). Glided: moving it re-pitches
+;          the tail
+; Density  DECAY: reflection gain 0 .. 120 % (past 100 % it grows, held by a soft limiter in the loop)
+; Window   ABSORB: up to a third, diffusion 0 -> full; past it, damping (darker and shorter)
+; Overlap  DEPTH: noon = none; CCW = cyclic (multiphase chorus -> doppler swirl); CW = ergodic (random room-shifting,
+;          granular near the top); the last tenth = shimmer
+; Speed    SPEED of the modulation: 0.01 .. 256 Hz (the clicks: ~0.5 Hz and ~6 Hz); clock multiples with a clock
+; Start    PRE-DELAY 7 .. 500 ms (the reverse length in reverse, 42 .. 500 ms); clock ratios with a clock
+; Pitch    TILT: flat at the click; left = lows up (+12 dB) and highs down (-24 dB); right the other way
+; Blend    MIX: dry <-> wet, equal power
+; Record   REVERSE (latching): the space is fed from the pre-delay played backwards
+; Freeze   INFINITE (momentary: held, or a gate high): nothing is lost; let go and it wanes back to Decay
+; Source   REIN (latching): the reverb's own loudness pulls Decay down and Absorb up
+; Reset    TEMPO: a clock (or two taps) syncs Start and Speed to it; 2.5 beats without a pulse = free again
+; File     CLEAR the space
+; Pulse out: high while the reverb is louder than a threshold (alt Blend): its energy follower as a gate
+; alt (hold Source): Start = input level (unity at 3/4), Size = width, Density = rein strength, Window = low cut in
+;     the loop, Overlap = shimmer interval (-12 +5 +7 +12 +19 +24), Blend = the Pulse threshold
+
+giSin ftgen 0, 0, 8192, 10, 1
+giR ftgen 0, 0, 8, -2, 1, 1.137, 1.289, 1.427, 1.571, 1.733, 1.867, 2.053      ; line lengths (left: even, right: odd)
+giRat ftgen 0, 0, 16, -2, 1/12, 1/8, 1/6, 1/4, 1/3, 1/2, 2/3, 1, 3/2, 2, 3, 4, 6, 8, 12, 12   ; clock ratios
+giShi ftgen 0, 0, 8, -2, -12, 5, 7, 12, 19, 24, 24, 24                            ; shimmer intervals
+
+; a one-pole glide with half-time HT, starting at I (portk ignores its start value in 6.09)
+#define GLIDE(V'HT'I) #
+k$V.g init $I.
+k$V.g = k$V.g + (k$V. - k$V.g) * (1 - exp(-0.6931 * ksmps / (sr * $HT.)))
+k$V. = k$V.g
+#
+
+instr 1
+event_i "i", 20, 0, -1
+endin
+
+instr 20
+ain, ainr inch 1, 2
+kt timeinsts
+; ---- TEMPO (Reset): the time between pulses; two in a row (40 ms .. 4 s apart) make a clock
+krs trigger gkreset, 0.5, 0
+klast init -100
+kper init 0.5
+knp init 0
+if krs == 1 then
+    kd = kt - klast
+    if kd > 0.04 && kd < 4 then
+        kper = (abs(kd / kper - 1) < 0.04 ? kper * 0.7 + kd * 0.3 : kd)   ; (steady: average out the jitter)
+        knp = 2
+    else
+        knp = 1
+    endif
+    klast = kt
+endif
+kclk = (knp == 2 && kt - klast < min(2.5 * kper, 4) ? 1 : 0)
+; ---- Start: pre-delay (and the reverse length); with a clock, 15 ratios of the beat, 1/1 at noon, longer CCW
+kst = min(max(gkloopstart, 0), 1)
+kix = int(min(kst * 15, 14))
+kmul table 14 - kix, giRat
+kpd = (kclk == 1 ? kper * kmul : 0.007 * pow(500 / 7, kst))
+kpf = min(max(kpd, 0.007), 5.4)
+krv = min(max(kpd, (kclk == 1 ? 0.02 : 0.042)), 5.4)
+; (the glides start where the knobs are: a k-rate expression hasn't run yet at init, so i() of it would be 0.
+; i-rate min/max don't exist in 6.09, hence the conditionals)
+ist = i(gkloopstart)
+ist = (ist < 0 ? 0 : (ist > 1 ? 1 : ist))
+ipf = 0.007 * pow(500 / 7, ist)
+irv = (ipf < 0.042 ? 0.042 : ipf)
+$GLIDE(pf'0.08'ipf)                              ; (glided: sweeping it bends the pitch, as on tape)
+$GLIDE(rv'0.2'irv)
+krev portk (gkrecord > 0.5 ? 1 : 0), 0.03
+; ---- Speed: the modulation rate; with a clock, 15 ratios of the beat (1/1 at noon, faster CW)
+ksp = min(max(gkspeed, 0), 1)
+kjx = int(min(ksp * 15, 14))
+kmr table kjx, giRat
+krate = (kclk == 1 ? kmr / kper : 0.5 * pow(2, (ksp - 0.375) * 14.4))
+krate = min(max(krate, 0.01), 256)
+isp = i(gkspeed)
+isp = (isp < 0 ? 0 : (isp > 1 ? 1 : isp))
+irate = 0.5 * pow(2, (isp - 0.375) * 14.4)
+irate = (irate > 256 ? 256 : irate)
+$GLIDE(rate'0.05'irate)
+; ---- Size: the space (all eight lines scale together)
+ksz = 0.0015 * pow(400, min(max(gkloopsize, 0), 1))
+isz = i(gkloopsize)
+isz = (isz < 0 ? 0 : (isz > 1 ? 1 : isz))
+isz = 0.0015 * pow(400, isz)
+$GLIDE(sz'0.15'isz)
+; ---- Overlap: depth, bipolar with a small dead zone at noon
+kov = min(max(gkoverlap, 0), 1)
+kc = max(0, 0.47 - kov) / 0.47
+ke = max(0, kov - 0.53) / 0.47
+kcyc = kc * kc
+kerg = ke * ke
+ksh = max(0, kov - 0.9) / 0.1                    ; shimmer: the last tenth
+kxs = (ksmps / sr) * krate / (1 - 0.92 * min(max((ke - 0.5) / 0.4, 0), 1))  ; ergodic crossfade step (slow -> grains)
+kclim = 0.9 / (6.2832 * krate)                    ; (cyclic depth capped so the read never runs backwards)
+; ---- Window: absorb = diffusion, then damping
+kw = min(max(gkwindow, 0), 1)
+kdif = min(kw / 0.3, 1)
+kdmp = max(0, (kw - 0.3) / 0.7)
+; ---- the energy follower (last pass's wet level): rein and the Pulse jack
+krm init 0
+kdbE = dbamp(max(krm, 0.00001))
+kreinon = (gksource > 0.5 ? 1 : 0)
+kred = kreinon * gkdensity_alt * min(max((kdbE + 24) / 12, 0), 1)
+kred portk kred, 0.05
+kdmp = min(1, kdmp + 0.7 * kred * (1 - kdmp))
+kfc = 18000 * pow(0.05, kdmp)
+kapc = 0.6 * kdif                                ; the in-loop allpasses' coefficient
+kapc = max(kapc, 0.01)
+; ---- Density: decay (reflection gain); Freeze = infinite; rein; clear (File)
+kinf portk (gkfreeze > 0.5 ? 1 : 0), 0.02
+kg = 1.2 * min(max(gkdensity, 0), 1) * (1 - 0.2 * max(0, (kw - 0.3) / 0.7))   ; (damping absorbs a little everywhere)
+kg = kg * (1 - kinf) + max(kg, 1) * kinf
+kg = kg * (1 - 0.6 * kred)
+kfl trigger gkfilestate, 0.5, 0
+kclr init 0
+kclr = (kfl == 1 ? ksz * 2.053 + 0.08 : max(0, kclr - ksmps / sr))
+kg = (kclr > 0 ? 0 : kg)
+kduck portk (kclr > 0 ? 0 : 1), 0.005
+kopen = (kclr > 0 ? 0 : 1)                       ; (a clear also starves and flattens the in-loop allpasses, or they
+kapc = (kclr > 0 ? 0.01 : kapc)                  ;  ring back)
+klc = 2 * pow(300, gkwindow_alt)                 ; alt Window: low cut in the loop, 2 Hz (none to hear) .. 600 Hz
+klc = (kclr > 0 ? 5000 : klc)                    ; (a clear flushes the low cut's memory too: 2 Hz holds it ~0.1 s)
+kgr = min(max((ke - 0.5) / 0.4, 0), 1)           ; ergodic: smooth wander (doppler) -> parked jumps (grains)
+kwan = kerg * (1 - kgr)
+kjmp = kerg * kgr
+; shimmer: a two-head pitch shifter on lines 0 and 1
+kshi table int(min(max(gkoverlap_alt, 0), 0.999) * 6), giShi
+kshr = pow(2, kshi / 12)
+ashp phasor (1 - kshr) / 0.06
+ashq phasor (1 - kshr) / 0.06, 0.5
+ashd1 = 0.002 + 0.06 * ashp
+ashd2 = 0.002 + 0.06 * ashq
+ashw1 = 0.5 - 0.5 * cos(6.2832 * ashp)
+ashw2 = 1 - ashw1
+
+; ---- the input: level (alt Start), then the pre-delay: forward, or played backwards in overlapping windows
+klev = pow(2.5, (gkloopstart_alt - 0.75) * 4)
+aiL = ain * klev
+aiR = ainr * klev
+apf interp kpf
+arp1 phasor 1 / krv
+arp2 phasor 1 / krv, 0.5
+ard1 = 0.002 + 2 * krv * arp1                     ; (the read falls back twice as fast as time: backwards, at speed 1)
+ard2 = 0.002 + 2 * krv * arp2
+arw1 = 0.5 - 0.5 * cos(6.2832 * arp1)
+arw2 = 1 - arw1
+apdL delayr 11.2
+afL deltap3 apf
+ar1L deltap3 ard1
+ar2L deltap3 ard2
+    delayw aiL
+apdR delayr 11.2
+afR deltap3 apf
+ar1R deltap3 ard1
+ar2R deltap3 ard2
+    delayw aiR
+aiL = afL * (1 - krev) + (ar1L * arw1 + ar2L * arw2) * krev
+aiR = afR * (1 - krev) + (ar1R * arw1 + ar2R * arw2) * krev
+; input diffusion: four allpasses per side, mixed in by Absorb's first third (alpass takes a ring time: 14.45 x its
+; delay = a coefficient of 0.62)
+adL alpass aiL, 0.0047 * 14.45, 0.0047
+adL alpass adL, 0.0089 * 14.45, 0.0089
+adL alpass adL, 0.0131 * 14.45, 0.0131
+adL alpass adL, 0.0193 * 14.45, 0.0193
+adR alpass aiR, 0.0053 * 14.45, 0.0053
+adR alpass adR, 0.0097 * 14.45, 0.0097
+adR alpass adR, 0.0139 * 14.45, 0.0139
+adR alpass adR, 0.0211 * 14.45, 0.0211
+aiL = aiL * (1 - kdif) + adL * kdif
+aiR = aiR * (1 - kdif) + adR * kdif
+
+; ---- the space: eight delay lines (even = left, odd = right), all read before any is written (delayr/delayw
+; pairs are matched in order), so each loop is exactly its length. Each line: two read heads (both carry the
+; cyclic sine; they park at random offsets for the ergodic side and crossfade at each tick), an allpass, damping, low
+; cut; then a Householder mix, gain, a soft limiter, and the input
+#define LINE(N) #
+kr$N. table $N., giR
+kL$N. = ksz * kr$N.
+kap$N. = min(kL$N. * 0.22, 0.02)
+ktp$N. = max(kL$N. - kap$N., 0.0009)
+ktk$N. metro krate * (1 + 0.031 * $N.)
+kh$N. init 0
+koA$N. init 0
+koB$N. init 0
+if ktk$N. == 1 then
+    kh$N. = 1 - kh$N.
+    if kh$N. == 1 then
+        koB$N. random -1, 1
+    else
+        koA$N. random -1, 1
+    endif
+endif
+kx$N. init 0
+kx$N. = (kh$N. == 1 ? min(kx$N. + kxs, 1) : max(kx$N. - kxs, 0))
+kex$N. = kjmp * min(kL$N. * 0.45, 0.05)
+kce$N. = kcyc * min(min(kL$N. * 0.45, 0.015), kclim)
+kwe$N. = kwan * min(min(kL$N. * 0.45, 0.015), kclim)
+alf$N. poscil kce$N., krate, giSin, $N. / 8
+awn$N. randi kwe$N., krate * (1 + 0.031 * $N.), 0.1 + $N. * 0.11
+alf$N. = alf$N. + awn$N.
+adA$N. = interp(ktp$N. + koA$N. * kex$N.) + alf$N.
+adA$N. limit adA$N., 0.0008, 1.38
+adB$N. = interp(ktp$N. + koB$N. * kex$N.) + alf$N.
+adB$N. limit adB$N., 0.0008, 1.38
+abf$N. delayr 1.4
+aA$N. deltap3 adA$N.
+aB$N. deltap3 adB$N.
+#
+#define SHAPE(N) #
+ax$N. = (aA$N. * (1 - kx$N.) + aB$N. * kx$N.) * kopen
+ax$N. valpass ax$N., -3 * kap$N. / log10(kapc), kap$N., 0.03
+axd$N. tone ax$N., kfc
+ax$N. = ax$N. * kinf + axd$N. * (1 - kinf)
+ax$N. atone ax$N., klc
+#
+$LINE(0)
+$LINE(1)
+$LINE(2)
+$LINE(3)
+$LINE(4)
+$LINE(5)
+$LINE(6)
+$LINE(7)
+; the shifter's own lines (fed from lines 0 and 1, read before they are written, like the others)
+asb0 delayr 0.1
+as10 deltap3 ashd1
+as20 deltap3 ashd2
+asb1 delayr 0.1
+as11 deltap3 ashd1
+as21 deltap3 ashd2
+$SHAPE(0)
+$SHAPE(1)
+$SHAPE(2)
+$SHAPE(3)
+$SHAPE(4)
+$SHAPE(5)
+$SHAPE(6)
+$SHAPE(7)
+ash0 = as10 * ashw1 + as20 * ashw2
+ash1 = as11 * ashw1 + as21 * ashw2
+ax0s = ax0
+ax1s = ax1
+ax0 = ax0 * (1 - 0.7 * ksh) + ash0 * 0.7 * ksh
+ax1 = ax1 * (1 - 0.7 * ksh) + ash1 * 0.7 * ksh
+; Householder mix: each line gives back itself minus a quarter of the sum of all eight (lossless), times the gain
+asum = (ax0 + ax1 + ax2 + ax3 + ax4 + ax5 + ax6 + ax7) * 0.25
+; (the soft limiter is exactly linear below 0.5, so a held tail loses nothing; tanh lost ~1 % a pass at normal levels)
+#define WRITE(N'IN) #
+aw$N. clip (ax$N. - asum) * kg, 0, 1, 0.5
+    delayw aw$N. + $IN.
+#
+$WRITE(0'aiL)
+$WRITE(1'aiR)
+$WRITE(2'(-aiL))
+$WRITE(3'(-aiR))
+$WRITE(4'aiL)
+$WRITE(5'aiR)
+$WRITE(6'(-aiL))
+$WRITE(7'(-aiR))
+    delayw ax0s
+    delayw ax1s
+; ---- out: the lines per side, width (alt Size), tilt (Pitch)
+awL = (ax0 - ax2 + ax4 - ax6) * 0.8 * kduck
+awR = (ax1 - ax3 + ax5 - ax7) * 0.8 * kduck
+krm rms (awL + awR) * 0.5, 5
+kwd = gkloopsize_alt * 2
+amd = (awL + awR) * 0.5
+asd = (awL - awR) * 0.5 * kwd
+awL = amd + asd
+awR = amd - asd
+ktl = min(max((gkpitch - 0.6) / 0.6, -1), 1)
+ktl = (abs(ktl) < 0.01 ? 0 : ktl)
+ktl portk ktl, 0.02
+klo = ampdb(-12 * ktl)
+khi = ampdb(24 * ktl)
+awL pareq awL, 300, klo, 0.707, 1
+awL pareq awL, 2000, khi, 0.707, 2
+awR pareq awR, 300, klo, 0.707, 1
+awR pareq awR, 2000, khi, 0.707, 2
+awL dcblock awL, 0.9995
+awR dcblock awR, 0.9995
+; the Pulse jack: high while the reverb is above the threshold (alt Blend, -60 .. -10 dB), held 150 ms
+khl init 0
+khl = (kdbE > -60 + 50 * gkblend_alt ? 0.15 : max(0, khl - ksmps / sr))
+gkeol = (khl > 0 ? 1 : 0)
+; mix (Blend): dry <-> wet, equal power
+kb portk gkblend, 0.02
+kdry = cos(kb * 1.5708)
+kwet = sin(kb * 1.5708)
+outs tanh(ain * kdry + awL * kwet), tanh(ainr * kdry + awR * kwet)
+endin
