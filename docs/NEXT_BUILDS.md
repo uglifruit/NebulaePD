@@ -158,7 +158,7 @@ file brings the status up to date and gives you the build queue.
   percussive ecosystem adapting their BioMimicry Workshop Computer card) and pointed at its samples; 8 walk-through
   decisions (samples as reference + exciters, display stays agnostic, everything before hardware, Source = ears,
   Freeze = loop, Pulse mode on alt Window, root C4, Record = momentary spook). Tests `tools/drip_sim.py` (WSL;
-  renders in `~/drip_sim`, the native disk) 70/70 + `m609`; CPU 0.7-0.9x, worst 1.2-1.4x. Stick `027_drip` (purple, File;
+  renders in `~/drip_sim`, the native disk) 70/70 + `m609`; CPU 0.7-0.9x, worst 1.2-1.4x. Stick `027_drip` (purple, Record;
   Pearls moves one place on). Awaiting hardware.
   - Found on the way: a scalar and an array with the same name parse-fail with a misleading line number; the block
     sample index from `tablera` on a 0..31 table is exact in both versions; skipping a `reson` once its mode has

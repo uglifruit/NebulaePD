@@ -11,7 +11,7 @@ CC BY 4.0, Andy Jenkinson): Rain (leaky integrate-and-fire), Geese (contagion), 
 (inhomogeneous Poisson), Cicadas (fatigue), plus the norns-round `14_bounce` geometry.
 
 Instrument `instr/drip.instr` (generated sample block: `tools/drip_samples.py`), tests `tools/drip_sim.py`, guide
-`docs/manual/17ik_drip.md`. Stick `027_drip.instr` (Csound user, purple page, File).
+`docs/manual/17ik_drip.md`. Stick `027_drip.instr` (Csound user, purple page, Record; Pearls moves to File).
 
 Not the factory V1 "Dripping Water" demo (`instr/demos/drip_water.instr`: `dripwater` on a metro). Nothing of it is
 used.
