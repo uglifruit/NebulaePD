@@ -154,6 +154,16 @@ file brings the status up to date and gives you the build queue.
     of a k-rate expression is 0 at init, so glides start from zero after a load (expanse writes its own). i-rate
     `min`/`max` don't compile in 6.09. `tanh` as an in-loop limiter loses energy every pass; `clip` method 0 is
     linear below its knee. `deltapx` (sinc) gains slightly over 1 in places: never in a lossless loop.
+- **2026-12-12: drip** (Csound, `instr/drip.instr`, docs/DRIP.md): the owner pasted a full brief (an organic
+  percussive ecosystem adapting their BioMimicry Workshop Computer card) and pointed at its samples; 8 walk-through
+  decisions (samples as reference + exciters, display stays agnostic, everything before hardware, Source = ears,
+  Freeze = loop, Pulse mode on alt Window, root C4, Record = momentary spook). Tests `tools/drip_sim.py` (WSL;
+  renders in `~/drip_sim`, the native disk) 70/70 + `m609`; CPU 0.7-0.9x, worst 1.2-1.4x. Stick `027_drip` (purple, File;
+  Pearls moves one place on). Awaiting hardware.
+  - Found on the way: a scalar and an array with the same name parse-fail with a misleading line number; the block
+    sample index from `tablera` on a 0..31 table is exact in both versions; skipping a `reson` once its mode has
+    rung out (kgoto around it) cut the worst-case CPU from 1.91x to 1.38x; WSL renders to /mnt/c are slow enough to
+    matter for 60 s float WAVs plus raw taps.
 - **The shortlist** is in `docs/INSTRUMENT_IDEAS.md`. The owner picked it on 2026-11-13, and its catalogue
   explains why each idea fits its engine. **Platform work (BLE-MIDI, the time machine, gate out) is off the
   table for now.**

@@ -85,6 +85,12 @@ Pulse output: write `gkeol` (cleared by Python each control cycle).
     at init in both versions (the expression hasn't run yet). So `kx portk kx, h, i(kx)` glides up from 0 after a
     load. Seed a hand-written one-pole from i-rate copies of the knobs (`i(gkloopsize)` works); see `$GLIDE` in
     `instr/expanse.instr` (found 2026-12-11).
+  - **A global scalar and a global array with the same name** (`gkDv init 0` and `gkDv[] init 8`) fail to parse
+    with "Unable to find opcode entry for '='" pointing at an unrelated line (drip, 2026-12-11).
+  - **The sample index within a block:** `tablera` on a 32-point 0..31 table gives an exact a-rate ramp in 6.09 and
+    6.18 (`phasor sr/ksmps` read 1.0 at its first sample in 6.09). drip indexes its exciters with it, so every sample of a strike lands exactly.
+  - **A `reson` can be skipped** (`kgoto` around it) once its mode has decayed; its state just waits. drip's
+    voices skip each mode below -70 dB: worst-case CPU 1.91x -> 1.38x the looper.
   - **i-rate `min()` / `max()` don't compile in 6.09** ("Unable to find opcode entry for '='"). Use conditionals.
   - **Interleaved `delayr`/`delayw` pairs are matched in order** (first `delayr` ↔ first `delayw`), and a `deltap*`
     belongs to the `delayr` before it. So a whole delay network can be read, mixed and then written with no

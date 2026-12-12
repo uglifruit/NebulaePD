@@ -213,6 +213,11 @@ Pearls (copy_to_stick/pearls.instr, copy_to_stick/csound_plugins/libpearls.so)
   XponentOneAudio's port of Mutable Instruments Beads, unmodified (Pearls 8, commit 635ce93,
   https://github.com/XponentOneAudio/QB_Nebulae_V2). MIT: Pearls-LICENSE.txt.
 
+drip (copy_to_stick/drip.instr, in releases that include it)
+  Its ecosystem models adapt BioMimicry (Andy Jenkinson's Workshop Computer card, CC BY 4.0). Between its
+  DRIP SAMPLES markers it embeds short, filtered and resampled extracts of eight drip recordings from BioMimicry's
+  samples, which are under the Pixabay Content License (https://pixabay.com/service/license-summary/), not MIT.
+
 Companion display fonts (copy_to_stick/display/fonts)
   Bitmaps made from the DejaVu fonts: DejaVu-fonts-LICENSE.txt.
 
